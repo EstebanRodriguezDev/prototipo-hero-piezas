@@ -571,3 +571,221 @@
     font-size: 13px;
   }
 }
+
+/* ==========================================================================
+   Prototipo animado (solo design/hero-capas/prototipo.html)
+   Todo lo que sigue está bajo .hero-capas-prototipo (clase del body del
+   prototipo): momentos.html no cambia. El motor escribe transform y opacity
+   inline; acá viven las poses que lee, las capas de sombra pre-renderizadas,
+   el riel que sigue a cada plano y los controles.
+   ========================================================================== */
+
+.hero-capas-prototipo [hidden] { display: none !important; }
+
+/* Sin JS o con el módulo caído, el HTML trae data-moment="rest": se ve el arte
+   original completo y los botones siguen ocultos. Con el módulo corriendo, el
+   escenario pasa a data-prototipo y todo lo gobierna el estado inline. */
+.hero-capas-prototipo .hero-capas-original { display: block; z-index: 9; }
+
+/* Reposo sin JS (data-moment="rest"): el original es el plano de Diseño visual
+   (placa + piezas); Estructura y Contenido quedan visibles debajo. */
+.hero-capas-prototipo .hero-capas[data-moment="rest"] .hero-capas-plano--estructura,
+.hero-capas-prototipo .hero-capas[data-moment="rest"] .hero-capas-plano--contenido { display: block; }
+.hero-capas-prototipo .hero-capas-quad { display: block; }
+.hero-capas-prototipo .hero-capas-chip { display: inline-flex; transform-origin: left center; }
+.hero-capas-prototipo .hero-capas-mensaje { display: block; }
+
+.hero-capas-prototipo .hero-capas[data-prototipo] .hero-capas-original,
+.hero-capas-prototipo .hero-capas[data-prototipo] .hero-capas-piezas img,
+.hero-capas-prototipo .hero-capas[data-prototipo] .hero-capas-quad,
+.hero-capas-prototipo .hero-capas[data-prototipo] .hero-capas-chip,
+.hero-capas-prototipo .hero-capas[data-prototipo] .hero-capas-mensaje { opacity: 0; }
+
+.hero-capas-prototipo .hero-capas-plano,
+.hero-capas-prototipo .hero-capas-piezas,
+.hero-capas-prototipo .hero-capas-piezas img,
+.hero-capas-prototipo .hero-capas-quad,
+.hero-capas-prototipo .hero-capas-chip,
+.hero-capas-prototipo .hero-capas-mensaje { pointer-events: none; }
+
+/* Sombras y atenuado como capas pre-renderizadas: el filtro no se anima, solo
+   cambia su opacidad (y su transform en la sombra al caer). */
+.hero-capas-prototipo .hero-capas-pieza { --sx: 0; --sy: 0; --ss: 1; --sr: 0; }
+
+.hero-capas-prototipo .hero-capas-pieza__sombra,
+.hero-capas-prototipo .hero-capas-pieza__tenue {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.hero-capas-prototipo .hero-capas-pieza__sombra {
+  filter: blur(9px) brightness(0);
+  transform-origin: center;
+}
+
+.hero-capas-prototipo .hero-capas-pieza__tenue { filter: brightness(0.9); }
+
+.hero-capas-prototipo .hero-capas-pieza__suelta,
+.hero-capas-prototipo .hero-capas-foto--suelta { filter: none; }
+
+/* Poses que lee el motor con data-pose (home, scattered, foto-suelta). */
+.hero-capas-prototipo .hero-capas[data-pose="home"] .hero-capas-pieza { --x: 0; --y: 0; --s: 1; --r: 0; --sx: 0; --sy: 0; --ss: 1; --sr: 0; }
+
+.hero-capas-prototipo .hero-capas[data-pose="scattered"] .hero-capas-pieza--encabezado { --x: -13; --y: -13.5; --s: 0.6; --r: -2; }
+.hero-capas-prototipo .hero-capas[data-pose="scattered"] .hero-capas-pieza--titulo { --x: 23; --y: 59.5; --s: 0.85; --r: 2; }
+.hero-capas-prototipo .hero-capas[data-pose="scattered"] .hero-capas-pieza--texto { --x: 52; --y: 58; --s: 0.85; --r: -2; }
+.hero-capas-prototipo .hero-capas[data-pose="scattered"] .hero-capas-pieza--foto { --x: 30; --y: -13; --s: 0.8; --r: 3; }
+.hero-capas-prototipo .hero-capas[data-pose="scattered"] .hero-capas-pieza--boton { --x: -13.5; --y: 38; --s: 1; --r: -3; }
+.hero-capas-prototipo .hero-capas[data-pose="scattered"] .hero-capas-pieza--tarjeta-montana { --x: -14; --y: 48; --s: 0.9; --r: 2; }
+.hero-capas-prototipo .hero-capas[data-pose="scattered"] .hero-capas-pieza--tarjeta-lago { --x: 35; --y: 43; --s: 0.9; --r: -2; }
+.hero-capas-prototipo .hero-capas[data-pose="scattered"] .hero-capas-pieza--tarjeta-bosque { --x: 15.5; --y: 8; --s: 0.7; --r: 3; }
+
+.hero-capas-prototipo .hero-capas[data-pose="foto-suelta"] .hero-capas-pieza--foto { --sx: 22; --sy: -11; --ss: 0.85; --sr: 3; }
+
+/* Riel de capas: botones reales; la guía es un span para poder encogerla con
+   scaleX cuando el botón sigue a su plano. */
+.hero-capas-prototipo .hero-capas-capas { z-index: 8; }
+
+.hero-capas-prototipo .hero-capas-capa {
+  cursor: pointer;
+  transition:
+    background-color var(--rw-motion-duration-fast) var(--rw-motion-ease-out),
+    border-color var(--rw-motion-duration-fast) var(--rw-motion-ease-out);
+}
+
+.hero-capas-prototipo .hero-capas-capa::before { content: none; }
+
+.hero-capas-prototipo .hero-capas-capa__guia {
+  position: absolute;
+  inset-inline-end: 100%;
+  inset-block-start: calc(50% - 0.5px);
+  inline-size: calc(100cqw - 22.3333cqw - var(--guia));
+  block-size: 1px;
+  background: var(--rw-color-border-control);
+  transform-origin: right center;
+  pointer-events: none;
+}
+
+.hero-capas-prototipo .hero-capas-capa[aria-pressed="true"] {
+  border-color: var(--rw-color-action);
+  background: var(--rw-color-accent-surface);
+}
+
+.hero-capas-prototipo .hero-capas-capa[aria-pressed="true"] .hero-capas-capa__guia {
+  background: var(--rw-color-action);
+}
+
+/* Controles debajo del escenario (no tapan la ilustración). */
+.hero-capas-prototipo .hero-capas-controles {
+  position: relative;
+  z-index: 7;
+  display: flex;
+  justify-content: flex-start;
+  inline-size: 100%;
+  margin-block-start: 2.6667cqw;
+}
+
+.hero-capas-prototipo .hero-capas-pausa {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  inline-size: auto;
+  block-size: auto;
+  min-block-size: 44px;
+  min-inline-size: 10.5rem;
+  padding: 0.5rem 1rem;
+  border: var(--rw-border-thin) solid var(--rw-color-border-control);
+  border-radius: var(--rw-radius-md);
+  background: var(--rw-color-surface);
+  color: var(--rw-color-text);
+  font-family: var(--rw-font-body);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.hero-capas-prototipo .hero-capas-pausa::before,
+.hero-capas-prototipo .hero-capas-pausa::after { content: none; }
+
+.hero-capas-prototipo .hero-capas-pausa__icono {
+  flex: 0 0 auto;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  fill: currentColor;
+}
+
+.hero-capas-prototipo .hero-capas-pausa__icono g { display: none; }
+
+.hero-capas-prototipo .hero-capas-pausa[data-estado="pausar"] g[data-icono="pausar"],
+.hero-capas-prototipo .hero-capas-pausa[data-estado="reanudar"] g[data-icono="reanudar"],
+.hero-capas-prototipo .hero-capas-pausa[data-estado="reiniciar"] g[data-icono="reiniciar"] { display: inline; }
+
+/* Sección espaciadora para probar la pausa fuera de pantalla. */
+.hero-capas-prototipo .hero-capas-espaciador {
+  min-block-size: 100vh;
+  padding-block: var(--rw-space-16);
+  border-block-start: var(--rw-border-thin) solid var(--rw-color-border-soft);
+  color: var(--rw-color-text-muted);
+}
+
+/* Hover (solo puntero fino): levante de ~1.5 % del lienzo, sin mover nada si
+   hay una transición en curso (el atributo data-quieto lo pone el motor). */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .hero-capas-prototipo .hero-capas-plano,
+  .hero-capas-prototipo .hero-capas-piezas,
+  .hero-capas-prototipo .hero-capas-original {
+    transition: translate var(--rw-motion-duration-fast) var(--rw-motion-ease-out);
+  }
+
+  .hero-capas-prototipo .hero-capas[data-quieto][data-hover="estructura"] .hero-capas-plano--estructura,
+  .hero-capas-prototipo .hero-capas[data-quieto][data-hover="contenido"] .hero-capas-plano--contenido,
+  .hero-capas-prototipo .hero-capas[data-quieto][data-hover="placa"] .hero-capas-plano--placa,
+  .hero-capas-prototipo .hero-capas[data-quieto][data-hover="placa"] .hero-capas-piezas,
+  .hero-capas-prototipo .hero-capas[data-quieto][data-hover="placa"] .hero-capas-original,
+  .hero-capas-prototipo .hero-capas-zona:has(.hero-capas-capa--estructura:hover) .hero-capas[data-quieto] .hero-capas-plano--estructura,
+  .hero-capas-prototipo .hero-capas-zona:has(.hero-capas-capa--contenido:hover) .hero-capas[data-quieto] .hero-capas-plano--contenido,
+  .hero-capas-prototipo .hero-capas-zona:has(.hero-capas-capa--diseno:hover) .hero-capas[data-quieto] .hero-capas-plano--placa,
+  .hero-capas-prototipo .hero-capas-zona:has(.hero-capas-capa--diseno:hover) .hero-capas[data-quieto] .hero-capas-piezas,
+  .hero-capas-prototipo .hero-capas-zona:has(.hero-capas-capa--diseno:hover) .hero-capas[data-quieto] .hero-capas-original {
+    translate: 0 -1.5cqw;
+  }
+
+  .hero-capas-prototipo .hero-capas-pausa:hover {
+    border-color: var(--rw-color-border-card);
+    background: var(--rw-color-surface-raised);
+  }
+}
+
+/* Celular: mismas piezas que la pose M1 de los fotogramas (foto, botón y las
+   tres tarjetas como grupo); encabezado, título y texto llegan con la placa. */
+@container marco (max-width: 559.98px) {
+  .hero-capas-prototipo .hero-capas[data-pose="scattered"] .hero-capas-pieza--foto { --x: 22; --y: -9; --s: 1; --r: 0; }
+  .hero-capas-prototipo .hero-capas[data-pose="scattered"] .hero-capas-pieza--boton { --x: -17; --y: -23; --s: 1; --r: 0; }
+  .hero-capas-prototipo .hero-capas[data-pose="scattered"] .hero-capas-pieza--tarjeta-montana,
+  .hero-capas-prototipo .hero-capas[data-pose="scattered"] .hero-capas-pieza--tarjeta-lago,
+  .hero-capas-prototipo .hero-capas[data-pose="scattered"] .hero-capas-pieza--tarjeta-bosque { --x: 8; --y: 50.5; --s: 0.75; --r: 0; }
+
+  .hero-capas-prototipo .hero-capas-chip { transform-origin: right center; }
+
+  /* La fila de capas queda fija; solo cambia el estado elegido. */
+  .hero-capas-prototipo .hero-capas-capas {
+    position: relative;
+    z-index: 8;
+  }
+
+  .hero-capas-prototipo .hero-capas-capa__guia { display: none; }
+
+  .hero-capas-prototipo .hero-capas-controles {
+    inline-size: min(100%, 330px);
+    margin-inline: auto;
+    margin-block-start: 1rem;
+  }
+}
