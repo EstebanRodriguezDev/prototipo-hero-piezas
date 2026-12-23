@@ -643,9 +643,13 @@ html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas-controles[hidd
 /* Sin JS o con el módulo caído, el HTML trae data-moment="rest": se ve el arte
    original completo y los botones siguen ocultos. Con el módulo corriendo, el
    escenario pasa a data-prototipo y todo lo gobierna el estado inline. */
+.hero-capas-prototipo .hero-capas {
+  z-index: 8;
+}
+
 .hero-capas-prototipo .hero-capas-original {
   display: block;
-  z-index: 9;
+  z-index: 3;
   filter:
     drop-shadow(0 1px 0 var(--rw-color-overlay-border))
     drop-shadow(0 20px 45px rgb(0 0 0 / 28%));
@@ -655,20 +659,23 @@ html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas-controles[hidd
    (placa + piezas); Estructura y Contenido quedan visibles debajo. */
 .hero-capas-prototipo .hero-capas[data-moment="rest"] .hero-capas-plano--estructura,
 .hero-capas-prototipo .hero-capas[data-moment="rest"] .hero-capas-plano--contenido { display: block; }
-.hero-capas-prototipo .hero-capas-quad { display: block; }
+.hero-capas-prototipo .hero-capas-quad { display: block; z-index: 3; }
 .hero-capas-prototipo .hero-capas-chip {
   display: inline-flex;
+  z-index: 20;
   inset-inline-start: auto;
   inset-inline-end: 1%;
   transform-origin: left center;
 }
-.hero-capas-prototipo .hero-capas-mensaje { display: block; }
+.hero-capas-prototipo .hero-capas-mensaje { display: block; z-index: 21; }
 
 .hero-capas-prototipo .hero-capas[data-prototipo] .hero-capas-original,
 .hero-capas-prototipo .hero-capas[data-prototipo] .hero-capas-piezas img,
 .hero-capas-prototipo .hero-capas[data-prototipo] .hero-capas-quad,
 .hero-capas-prototipo .hero-capas[data-prototipo] .hero-capas-chip,
 .hero-capas-prototipo .hero-capas[data-prototipo] .hero-capas-mensaje { opacity: 0; }
+
+.hero-capas-prototipo .hero-capas-piezas { z-index: 3; }
 
 .hero-capas-prototipo .hero-capas-plano,
 .hero-capas-prototipo .hero-capas-piezas,
@@ -727,7 +734,16 @@ html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas-controles[hidd
 
 /* Riel de capas: botones reales; la guía es un span para poder encogerla con
    scaleX cuando el botón sigue a su plano. */
-.hero-capas-prototipo .hero-capas-capas { z-index: 8; }
+.hero-capas-prototipo .hero-capas-capas {
+  z-index: 10;
+  inset-block-start: 0;
+  inset-inline-start: 5.37037%;
+  inset-inline-end: auto;
+  inset-block-end: auto;
+  inline-size: 111.1111%;
+  block-size: 100%;
+  container-type: inline-size;
+}
 
 .hero-capas-prototipo .hero-capas-capa {
   cursor: pointer;
@@ -738,10 +754,24 @@ html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas-controles[hidd
 
 .hero-capas-prototipo .hero-capas-capa::before { content: none; }
 
-.hero-capas-prototipo .hero-capas-capa__guia {
+.hero-capas-prototipo .hero-capas-guias-escritorio {
+  display: block;
   position: absolute;
-  inset-inline-end: 100%;
-  inset-block-start: calc(50% - 0.5px);
+  inset-block-start: 0;
+  inset-inline-start: 5.37037%;
+  inset-inline-end: auto;
+  inset-block-end: auto;
+  inline-size: 111.1111%;
+  block-size: 100%;
+  z-index: 0;
+  container-type: inline-size;
+  pointer-events: none;
+}
+
+.hero-capas-prototipo .hero-capas-guias-escritorio .hero-capas-capa__guia {
+  position: absolute;
+  inset-inline-end: calc(22.3333cqw - var(--rw-border-thin));
+  inset-block-start: calc(var(--centro) - 0.5px);
   inline-size: calc(100cqw - 22.3333cqw - var(--guia));
   block-size: 1px;
   background: var(--rw-color-border-control);
@@ -749,13 +779,17 @@ html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas-controles[hidd
   pointer-events: none;
 }
 
+.hero-capas-guias-escritorio .hero-capas-guia--diseno { --centro: 27.8333cqw; --guia: 69.8333cqw; }
+.hero-capas-guias-escritorio .hero-capas-guia--contenido { --centro: 42.3333cqw; --guia: 72.3333cqw; }
+.hero-capas-guias-escritorio .hero-capas-guia--estructura { --centro: 54.8333cqw; --guia: 75.3333cqw; }
+
+.hero-capas-prototipo .hero-capas-guias-escritorio .hero-capas-capa__guia[data-presionada="true"] {
+  background: var(--rw-color-action);
+}
+
 .hero-capas-prototipo .hero-capas-capa[aria-pressed="true"] {
   border-color: var(--rw-color-action);
   background: var(--rw-color-accent-surface);
-}
-
-.hero-capas-prototipo .hero-capas-capa[aria-pressed="true"] .hero-capas-capa__guia {
-  background: var(--rw-color-action);
 }
 
 /* Controles debajo del escenario (no tapan la ilustración). */
@@ -859,7 +893,7 @@ html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas-controles[hidd
   /* La fila de capas queda fija; solo cambia el estado elegido. */
   .hero-capas-prototipo .hero-capas-capas {
     position: relative;
-    z-index: 8;
+    z-index: 10;
   }
 
   .hero-capas-prototipo .hero-capas-capa__guia { display: none; }
@@ -944,7 +978,7 @@ html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas-controles[hidd
    ========================================================================== */
 .hero-capas-prototipo .hero-capas-guia-movil { display: none; }
 .hero-capas-prototipo .hero-capas-plano__sombra,
-.hero-capas-prototipo .hero-capas-original__sombra { display: none; }
+.hero-capas-prototipo .hero-capas-original__sombra { display: none; z-index: 3; }
 
 @container marco (max-width: 559.98px) {
   .hero-capas-prototipo .hero-capas-zona {
@@ -970,12 +1004,16 @@ html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas-controles[hidd
      las líneas van en un solo SVG y las posiciones las escribe el motor. */
   .hero-capas-prototipo .hero-capas-capas {
     position: absolute;
-    inset: 0;
+    inset: auto;
+    inset-inline-start: calc(var(--w) * 0.053 - 8px);
+    inset-block-start: calc(var(--w) * 0.04);
     display: block;
-    inline-size: auto;
+    inline-size: var(--v);
+    block-size: calc(var(--w) * 0.81 + 38px);
     margin: 0;
     pointer-events: none;
-    z-index: 8;
+    z-index: 10;
+    container-type: normal;
   }
 
   .hero-capas-prototipo .hero-capas-capa {
@@ -1019,20 +1057,15 @@ html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas-controles[hidd
     block-size: calc(81cqw + 38px);
     overflow: visible;
     pointer-events: none;
-    z-index: 6;
+    z-index: 0;
   }
-  .hero-capas-prototipo .hero-capas-piezas { z-index: 10; }
-  .hero-capas-prototipo .hero-capas-quad { z-index: 11; }
-  .hero-capas-prototipo .hero-capas-chip { z-index: 12; }
-  .hero-capas-prototipo .hero-capas-mensaje { z-index: 13; }
-  .hero-capas-prototipo .hero-capas-original { z-index: 9; }
+  .hero-capas-prototipo .hero-capas-guias-escritorio { display: none; }
   .hero-capas-prototipo .hero-capas-original__sombra {
     display: block;
     position: absolute;
     inset: 0;
     inline-size: 100%;
     block-size: 100%;
-    z-index: 8;
     pointer-events: none;
   }
   .hero-capas-prototipo .hero-capas-plano__sombra {

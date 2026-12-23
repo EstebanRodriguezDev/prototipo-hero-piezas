@@ -20,6 +20,11 @@ export const CAPA_A_PLANO = { diseno: 'placa', contenido: 'contenido', estructur
 const PLANO_A_CAPA = { placa: 'diseno', contenido: 'contenido', estructura: 'estructura' };
 const INDICE_ORIGINAL = { placa: 0, contenido: 1, estructura: 2 };
 const Z_BASE = { estructura: 1, contenido: 2, placa: 3 };
+export const Z_LINEAS = 0;
+export const Z_CAPAS = 10;
+export const Z_CHIP = 20;
+export const Z_MENSAJE = 21;
+const Z_TOPE_PLANO = 3;
 const SUELTAS = new Set(['foto', 'boton', 'tarjeta-montana', 'tarjeta-lago', 'tarjeta-bosque']);
 const CAMPOS_PIEZA = [
   'x', 'y', 's', 'r', 'o', 'casa', 'suelta', 'nueva', 'nuevaSuelta',
@@ -1132,7 +1137,7 @@ function armarBase(poses, opciones, conNueva) {
     capa: null,
     fotoNueva: nueva,
     orden: ORDEN_BASE.slice(),
-    z: { ...Z_BASE },
+    z: zDeOrden(ORDEN_BASE),
     original: 0,
     comp: 1,
     planos: { estructura: planoBase(), contenido: planoBase(), placa: planoBase() },
@@ -1148,11 +1153,29 @@ function armarBase(poses, opciones, conNueva) {
   return est;
 }
 
-function zDeOrden(orden) {
+// Orden de pintura real: el orden es de frente a fondo. El plano más al frente
+// queda en 3, el siguiente en 2 y el de atrás en 1; piezas, original (y su
+// sombra) y quad comparten SIEMPRE el z de la placa, y por DOM quedan por
+// encima de ella y por debajo de cualquier plano que esté delante. Las líneas
+// van debajo de todo el arte (0) y chip/mensaje por encima de todo (20/21).
+export function zDeOrden(orden) {
+  const lista = Array.isArray(orden) ? orden.filter((p) => PLANOS.includes(p)) : [];
+  const completa = [...new Set(lista)];
+  for (const p of ORDEN_BASE) if (!completa.includes(p)) completa.push(p);
   const z = { ...Z_BASE };
-  const arriba = orden[0];
-  if (arriba && arriba !== 'placa') z[arriba] = 5;
-  return z;
+  completa.forEach((p, i) => { z[p] = Math.max(1, Z_TOPE_PLANO - i); });
+  const zPlaca = z.placa;
+  return {
+    ...z,
+    piezas: zPlaca,
+    original: zPlaca,
+    originalSombra: zPlaca,
+    quad: zPlaca,
+    guia: Z_LINEAS,
+    capas: Z_CAPAS,
+    chip: Z_CHIP,
+    mensaje: Z_MENSAJE,
+  };
 }
 
 // Recorrido de la tarjeta desde su origen medido (la tarjeta Lago levantada)
@@ -2905,7 +2928,7 @@ function restaurarArteCompleto() {
     escenario.removeAttribute('data-pose');
     escenario.setAttribute('data-moment', 'rest');
   }
-  document.querySelectorAll('.hero-capas-capas, .hero-capas-controles').forEach((n) => {
+  document.querySelectorAll('.hero-capas-capas, .hero-capas-controles, .hero-capas-guias-escritorio').forEach((n) => {
     n.hidden = true;
   });
 }
@@ -2930,6 +2953,7 @@ function iniciar() {
   const marco = escenario.closest('.hero-capas-marco');
   const zonaEl = escenario.parentElement;
   const capasWrap = document.querySelector('.hero-capas-capas');
+  const guiasEscritorio = document.querySelector('.hero-capas-guias-escritorio');
   const controles = document.querySelector('.hero-capas-controles');
   const guiaMovilSvg = escenario.querySelector('.hero-capas-guia-movil');
   const guiasMoviles = {};
@@ -3037,7 +3061,9 @@ function iniciar() {
   for (const capa of CAPAS) {
     const btn = capasWrap ? capasWrap.querySelector('.' + CLASE_CAPA[capa]) : null;
     botonesCapa[capa] = btn;
-    guiasCapa[capa] = btn ? btn.querySelector('.hero-capas-capa__guia') : null;
+    guiasCapa[capa] = guiasEscritorio
+      ? guiasEscritorio.querySelector('.hero-capas-guia--' + capa)
+      : (btn ? btn.querySelector('.hero-capas-capa__guia') : null);
   }
 
   let esMovil = false;
@@ -3133,6 +3159,7 @@ function iniciar() {
   escenario.removeAttribute('data-moment');
   escenario.setAttribute('data-prototipo', '');
   if (capasWrap) capasWrap.hidden = false;
+  if (guiasEscritorio) guiasEscritorio.hidden = false;
   if (controles) controles.hidden = false;
   esMovil = esCelular(marco ? marco.getBoundingClientRect().width : Infinity);
   medirLayoutMovil();
@@ -3253,7 +3280,19 @@ function iniciar() {
 
   function aplicarEstado(estado) {
     ahora = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const zEstado = estado.z || {};
+    const zPlaca = zEstado.placa !== undefined ? zEstado.placa : Z_BASE.placa;
+    const zDe = (clave, fallback) => String(zEstado[clave] !== undefined ? zEstado[clave] : fallback);
     fijar(originalEl, 'opacity', opacidadCss(estado.original));
+    fijar(originalEl, 'z', zDe('original', zPlaca));
+    if (originalSombraEl) fijar(originalSombraEl, 'z', zDe('originalSombra', zPlaca));
+    if (piezasWrap) fijar(piezasWrap, 'z', zDe('piezas', zPlaca));
+    if (quadEl) fijar(quadEl, 'z', zDe('quad', zPlaca));
+    if (guiaMovilSvg) fijar(guiaMovilSvg, 'z', zDe('guia', Z_LINEAS));
+    if (guiasEscritorio) fijar(guiasEscritorio, 'z', zDe('guia', Z_LINEAS));
+    if (capasWrap) fijar(capasWrap, 'z', zDe('capas', Z_CAPAS));
+    if (chipFotoEl) fijar(chipFotoEl, 'z', zDe('chip', Z_CHIP));
+    if (msgEl) fijar(msgEl, 'z', zDe('mensaje', Z_MENSAJE));
     for (const plano of PLANOS) {
       const ref = planosEl[plano];
       const v = estado.planos[plano];
@@ -3515,6 +3554,8 @@ function iniciar() {
       if (!btn) continue;
       const pressed = String(capa === capaSel);
       if (btn.getAttribute('aria-pressed') !== pressed) btn.setAttribute('aria-pressed', pressed);
+      const guia = guiasCapa[capa];
+      if (guia && guia.getAttribute('data-presionada') !== pressed) guia.setAttribute('data-presionada', pressed);
     }
     if (controles) controles.hidden = app.modo === 'reducido';
     if (botonPausa) {
@@ -3860,12 +3901,17 @@ function iniciar() {
     return null;
   }
 
+  const sobreRiel = (ev) => Boolean(ev.target && ev.target.closest && ev.target.closest('.hero-capas-capas'));
   const mqlHover = window.matchMedia('(hover: hover) and (pointer: fine)');
   if (mqlHover.matches) {
-    escenario.addEventListener('pointermove', (ev) => aplicarHover(capaBajoPuntero(ev)));
+    escenario.addEventListener('pointermove', (ev) => {
+      if (sobreRiel(ev)) { aplicarHover(null); return; }
+      aplicarHover(capaBajoPuntero(ev));
+    });
     escenario.addEventListener('pointerleave', () => aplicarHover(null));
   }
   escenario.addEventListener('click', (ev) => {
+    if (sobreRiel(ev)) return;
     const capa = capaBajoPuntero(ev);
     if (capa) elegirCapa(capa, true);
   });
