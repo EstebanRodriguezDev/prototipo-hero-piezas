@@ -1,24 +1,27 @@
-# Fuentes de la foto de reemplazo
+# Fuentes de las imágenes de reemplazo
 
 ## `foto-nueva.webp`
 
-- **Obra:** «20230803-FS-BA-Tongass-silhouette-0012» — silueta de un caminante con
-  mochila al atardecer en la travesía de Deer Mountain (Tongass, Alaska).
-- **Autoría:** Forest Service Alaska Region, USDA. Foto de Brian Agurkis.
-- **Origen:** <https://commons.wikimedia.org/wiki/File:20230803-FS-BA-Tongass-silhouette-0012_(53323485799).jpg>
-  (archivo original de Flickr: <https://www.flickr.com/photos/alaska_region/53323485799>).
-- **Licencia:** dominio público. La página de Wikimedia Commons declara
-  `{{PD-USGov-USDA-FS}}` y el revisor de Flickr (`FlickreviewR 2`) marcó la foto
-  como *Public Domain Mark*; la página de origen en Flickr indica «Public Domain»
-  y «United States Government Work». No requiere atribución.
-- **Archivo usado:** versión de 1920 px del original (4032 × 3024), guardada como
-  `recorte/fuente-hiker-tongass.jpg` para que el recorte sea reproducible.
-  Metadatos: tomada el 10 de noviembre de 2023.
-- **Transformación:** recorte al aspecto natural del cuadrilátero de la pieza,
-  corrección de color cálida y proyección de perspectiva a las cuatro esquinas
-  interiores del marco original de `foto.webp` (misma orientación isométrica, sin
-  espejar). El marco, su grosor, sus esquinas y su sombra son los píxeles
-  originales de `foto.webp`. Script: `recorte/foto_nueva.py`.
+- **Obra:** «Senda Sur Atardecer», ilustración de un caminante con los brazos
+  abiertos y mochila, de espaldas, frente a un atardecer serrano con sol y
+  montañas en capas.
+- **Autoría y origen:** ilustración aportada por el dueño del sitio para
+  reemplazar la foto de la pieza «foto» del hero. El archivo entregado es
+  `Senda-Sur-Atardecer-2400x1386.png` (2400 × 1386 px); se guardó una copia de
+  trabajo en `recorte/fuente-senda-sur-atardecer.png` para que el recorte sea
+  reproducible. No proviene de un banco de imágenes.
+- **Licencia:** uso autorizado por el dueño del sitio para este proyecto. La
+  foto de dominio público anterior de la travesía Tongass (USDA Forest Service)
+  ya no se usa en ninguna pieza ni derivado.
+- **Transformación:** la ilustración se usa completa, sin recorte, sin
+  corrección de color y sin espejo (su aspecto ya coincide con el cuadrilátero
+  interior). Se proyecta con homografía al cuadrilátero interior del marco
+  original de `foto.webp`, con máscara de esquinas redondeadas y remuestreo
+  supermuestreado. El marco, su grosor, sus esquinas, su sombra y el canal alfa
+  son los píxeles originales de `foto.webp`; se guarda sin pérdida para que
+  decodifiquen idénticos fuera del área de la imagen. Script: `recorte/foto_nueva.py`.
+  Los cortes sueltos y derivados móviles se generan con `recorte/piezas_sueltas.py`
+  y `recorte/foto_nueva_movil.py`.
 
 ## `diseno-visual.webp`
 
