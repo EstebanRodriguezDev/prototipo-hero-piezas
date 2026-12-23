@@ -801,3 +801,109 @@
     margin-block-start: 1rem;
   }
 }
+
+/* ---------- Gestos de capa (Estructura, Contenido) y chips de gesto ---------- */
+
+/* Cada plano guarda su imagen original arriba (z 2) y, debajo (z 1), la capa
+   del gesto (placa + piezas/trazos). Fuera del gesto manda la original; en el
+   gesto la original se funde y deja ver la capa del gesto. */
+.hero-capas-prototipo .hero-capas-plano__original {
+  position: relative;
+  z-index: 2;
+}
+
+.hero-capas-prototipo .hero-capas-gesto {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  pointer-events: none;
+}
+
+/* La sombra de plano va sólo en la placa (estática): su silueta es la del
+   plano completo y así el filtro no se re-rasteriza en cada cuadro. */
+.hero-capas-prototipo .hero-capas-gesto img { filter: none; }
+
+.hero-capas-prototipo .hero-capas-gesto img.hero-capas-gesto__placa {
+  filter:
+    drop-shadow(0 1px 0 var(--rw-color-overlay-border))
+    drop-shadow(0 20px 45px rgb(0 0 0 / 28%));
+}
+.hero-capas-prototipo .hero-capas-gesto .hero-capas-pieza__sombra { filter: blur(9px) brightness(0); }
+
+.hero-capas-prototipo .hero-capas-gesto__placa {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.hero-capas-prototipo .hero-capas-gesto__trazos {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+}
+
+.hero-capas-prototipo .hero-capas-gpieza {
+  position: absolute;
+  transform-origin: center;
+}
+
+.hero-capas-prototipo .hero-capas-gpieza > img:not(.hero-capas-pieza__sombra):not(.hero-capas-pieza__tenue) {
+  z-index: 1;
+}
+
+.hero-capas-prototipo .hero-capas-gtexto {
+  position: absolute;
+  display: block;
+  transform-origin: center;
+}
+
+/* Las imágenes de gesto no tienen src hasta que el módulo las carga; quedan
+   ocultas por defecto y el renderer escribe su opacidad inline. */
+.hero-capas-prototipo .hero-capas-gesto img,
+.hero-capas-prototipo .hero-capas-gesto__trazos { opacity: 0; }
+
+/* Chips de gesto: mismo estilo que «Foto nueva» y un ancla común para las tres
+   capas (el renderer escribe left/top medidos una vez por layout, arriba del
+   arte más alto bajo su ancho). La guía de 1 px (color de acción) nace en el
+   chip y llega al borde del plano; crece y se desvanece con el chip. */
+.hero-capas-prototipo .hero-capas-chip--gesto {
+  z-index: 10;
+  inset-block-start: 8.5cqw;
+  inset-block-end: auto;
+  inset-inline-start: 18cqw;
+  inset-inline-end: auto;
+  transform: none;
+  pointer-events: none;
+}
+
+.hero-capas-prototipo .hero-capas-gesto-guia {
+  position: absolute;
+  z-index: 9;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.hero-capas-prototipo .hero-capas-gesto-guia line {
+  fill: none;
+  stroke: var(--rw-color-action);
+  stroke-width: 1;
+  stroke-linecap: round;
+  opacity: 0;
+}
+
+/* Lienzo muy angosto (257-280 px): chips un poco más compactos para que el
+   ancla común quede dentro del escenario con el mismo hueco (~2-3 %). */
+@container lienzo (max-width: 280px) {
+  .hero-capas-prototipo .hero-capas-chip--gesto {
+    padding: 1px 5px;
+    font-size: 11px;
+  }
+}
