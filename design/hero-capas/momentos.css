@@ -1,0 +1,63 @@
+/* Solo para la página de revisión de fotogramas quietos (momentos.html).
+   El escenario, los planos, las piezas, las poses y los controles viven en
+   hero-capas.css. */
+
+.momentos {
+  padding-block-end: var(--rw-space-16);
+}
+
+/* Contenedor propio de la revisión: más ancho que .rw-container para que las
+   etapas entren lado a lado cuando suman 600 px (escritorio) o 330 px (celular). */
+.momentos-ancho {
+  inline-size: calc(100% - 2rem);
+  max-inline-size: 90rem;
+  margin-inline: auto;
+}
+
+/* En la revisión, el hero reserva los 600 px del escenario para el visual desde
+   1200 px de viewport; por debajo conserva la grilla de dos columnas iguales del
+   sitio y el escenario pasa solo al layout de celular cuando no entra. */
+@media (min-width: 75rem) {
+  .momentos .rw-hero__grid {
+    grid-template-columns: minmax(0, 1fr) 600px;
+  }
+}
+
+.momentos-seccion {
+  padding-block: clamp(2.5rem, 6vw, 4rem);
+  border-block-start: var(--rw-border-thin) solid var(--rw-color-border-soft);
+}
+
+.momentos-titulo {
+  margin-block-end: var(--rw-space-6);
+  font-size: var(--rw-text-2xl);
+  letter-spacing: -0.02em;
+}
+
+.momentos-rejilla {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rw-space-8) var(--rw-space-6);
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.momento {
+  display: flex;
+  flex: 0 1 600px;
+  flex-direction: column;
+  min-inline-size: 0;
+  max-inline-size: 600px;
+}
+
+.momentos-rejilla--celular .momento {
+  flex-basis: 330px;
+  max-inline-size: 330px;
+}
+
+.momento__titulo {
+  margin-block-end: var(--rw-space-3);
+  color: var(--rw-color-text-muted);
+  font-size: var(--rw-text-sm);
+  font-weight: 600;
+}
