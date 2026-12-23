@@ -1,0 +1,177 @@
+{
+  "lienzo": {
+    "w": 1600,
+    "h": 1600
+  },
+  "origen": "RW_Diseño_Visual.png (3200 px, alfa premultiplicado, LANCZOS)",
+  "piezas": {
+    "foto": {
+      "archivo": "foto.webp",
+      "x_pct": 39.875,
+      "y_pct": 15.0,
+      "w_pct": 30.125,
+      "h_pct": 18.188,
+      "x": 638,
+      "y": 240,
+      "w": 482,
+      "h": 291
+    },
+    "tarjeta-montana": {
+      "archivo": "tarjeta-montana.webp",
+      "x_pct": 25.875,
+      "y_pct": 36.688,
+      "w_pct": 21.938,
+      "h_pct": 13.625,
+      "x": 414,
+      "y": 587,
+      "w": 351,
+      "h": 218
+    },
+    "tarjeta-lago": {
+      "archivo": "tarjeta-lago.webp",
+      "x_pct": 41.375,
+      "y_pct": 30.312,
+      "w_pct": 20.938,
+      "h_pct": 13.312,
+      "x": 662,
+      "y": 485,
+      "w": 335,
+      "h": 213
+    },
+    "tarjeta-bosque": {
+      "archivo": "tarjeta-bosque.webp",
+      "x_pct": 55.938,
+      "y_pct": 23.812,
+      "w_pct": 21.812,
+      "h_pct": 13.562,
+      "x": 895,
+      "y": 381,
+      "w": 349,
+      "h": 217
+    },
+    "boton": {
+      "archivo": "boton.webp",
+      "x_pct": 21.312,
+      "y_pct": 33.312,
+      "w_pct": 18.875,
+      "h_pct": 10.875,
+      "x": 341,
+      "y": 533,
+      "w": 302,
+      "h": 174
+    },
+    "encabezado": {
+      "archivo": "encabezado.webp",
+      "x_pct": 11.875,
+      "y_pct": 11.25,
+      "w_pct": 45.875,
+      "h_pct": 22.438,
+      "x": 190,
+      "y": 180,
+      "w": 734,
+      "h": 359
+    },
+    "titulo": {
+      "archivo": "titulo.webp",
+      "x_pct": 14.312,
+      "y_pct": 24.125,
+      "w_pct": 27.125,
+      "h_pct": 15.062,
+      "x": 229,
+      "y": 386,
+      "w": 434,
+      "h": 241
+    },
+    "texto": {
+      "archivo": "texto.webp",
+      "x_pct": 19.0,
+      "y_pct": 29.438,
+      "w_pct": 23.688,
+      "h_pct": 11.5,
+      "x": 304,
+      "y": 471,
+      "w": 379,
+      "h": 184
+    }
+  },
+  "placa": {
+    "archivo": "placa-diseno.webp",
+    "x_pct": 0.0,
+    "y_pct": 0.0,
+    "w_pct": 100.0,
+    "h_pct": 100.0
+  },
+  "planos": {
+    "contenido": {
+      "archivo": "contenido.webp",
+      "z": 2
+    },
+    "estructura": {
+      "archivo": "estructura.webp",
+      "z": 1
+    }
+  },
+  "foto_quad": {
+    "orden": [
+      "arriba",
+      "derecha",
+      "abajo",
+      "izquierda"
+    ],
+    "esquinas_pct": [
+      [
+        59.949,
+        15.407
+      ],
+      [
+        69.307,
+        23.319
+      ],
+      [
+        49.894,
+        31.798
+      ],
+      [
+        40.672,
+        23.907
+      ]
+    ],
+    "esquinas_px": [
+      [
+        959.19,
+        246.51
+      ],
+      [
+        1108.92,
+        373.1
+      ],
+      [
+        798.3,
+        508.76
+      ],
+      [
+        650.75,
+        382.52
+      ]
+    ],
+    "marco_exterior_pct": [
+      [
+        59.985,
+        15.159
+      ],
+      [
+        69.705,
+        23.377
+      ],
+      [
+        49.857,
+        32.046
+      ],
+      [
+        40.277,
+        23.849
+      ]
+    ],
+    "nota": "Esquinas interiores del contenido de la foto (borde interior del marco), en % del lienzo de 1600 px."
+  }
+}
