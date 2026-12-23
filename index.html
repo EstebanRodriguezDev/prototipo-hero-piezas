@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="es-AR">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#1b191d">
+  <meta name="description"
+    content="Prototipo aislado del hero de piezas sueltas: se arma, la cambiás vos y pueden escribirte.">
+  <title>Prototipo animado · Hero de piezas — Rodríguez Web</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/images/favicon-32.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <meta name="rw-font-stylesheet"
+    content="https://fonts.googleapis.com/css2?family=Chivo:wght@700;800&amp;family=Host+Grotesk:wght@400;500;600&amp;display=swap">
+  <noscript>
+    <link rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Chivo:wght@700;800&amp;family=Host+Grotesk:wght@400;500;600&amp;display=swap">
+  </noscript>
+  <link rel="stylesheet" href="assets/css/tokens.css">
+  <link rel="stylesheet" href="assets/css/reset.css">
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/layout.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+  <link rel="stylesheet" href="assets/css/sections.css">
+  <link rel="stylesheet" href="assets/css/utilities.css">
+  <link rel="stylesheet" href="assets/css/motion.css">
+  <link rel="stylesheet" href="design/hero-piezas/hero-piezas.css">
+  <script type="module" src="design/hero-piezas/hero-piezas.js"
+    onerror="(() => { const restaurar = () => { const escenario = document.querySelector('.hero-piezas'); if (escenario) escenario.dataset.moment = '1'; }; if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', restaurar, { once: true }); else restaurar(); })()"></script>
+</head>
+
+<body class="rw-page">
+  <main id="contenido">
+    <section class="rw-hero" id="inicio" aria-labelledby="titulo-principal" data-rw-motion="hero">
+      <div class="rw-container rw-hero__grid">
+        <div class="rw-hero__copy">
+          <p class="rw-hero__audience">Para profesionales y negocios chicos de Argentina</p>
+          <h1 id="titulo-principal">Desarrollo Web en WordPress</h1>
+          <p class="rw-hero__intro">Sitios en WordPress que ordenan lo que ofrecés y explican cómo contactarte. Te los entrego autoadministrables: los contenidos acordados los cambiás cuando querés.</p>
+          <div class="rw-hero__actions"><a class="rw-button rw-button--primary" href="#contacto">Contame tu
+              proyecto</a><a class="rw-button rw-button--secondary" href="#proyectos">Ver ejemplos</a></div>
+          <p class="rw-hero__note"><svg class="rw-icon rw-icon--small" aria-hidden="true">
+              <use href="assets/images/icons.svg#clock"></use>
+            </svg><span>Podés contarme tu caso por escrito. Si hace falta hablar, coordinamos una charla breve.</span></p>
+        </div>
+
+        <div class="rw-hero__visual">
+          <div class="hero-piezas-marco">
+            <div class="hero-piezas" data-moment="1" aria-hidden="true">
+              <div class="pieza pieza--encabezado">
+                <span class="pieza__encabezado pieza__encabezado--m1">
+                  <span class="pieza__marca">Vivero La Tipa</span>
+                  <svg class="pieza__menu" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/images/icons.svg#menu"></use></svg>
+                </span>
+                <span class="pieza__encabezado pieza__encabezado--m2">
+                  <span class="pieza__marca">Editando: Inicio</span>
+                  <span class="pieza__nota">Vista simplificada</span>
+                </span>
+                <span class="pieza__encabezado pieza__encabezado--m3">
+                  <span class="pieza__marca">Mensaje nuevo</span>
+                  <span class="pieza__chip">Ejemplo</span>
+                </span>
+              </div>
+              <div class="pieza pieza--foto">
+                <span class="pieza__foto"></span>
+                <span class="pieza__chip-foto">Cambiar foto</span>
+              </div>
+              <div class="pieza pieza--titulo">
+                <span class="pieza__titulo pieza__titulo--m1">Plantas para tu casa</span>
+                <span class="pieza__titulo pieza__titulo--m2">Llegaron los aromáticos<span class="pieza__caret" aria-hidden="true"></span></span>
+                <span class="pieza__titulo pieza__titulo--m3">Hola, ¿tienen lavanda?</span>
+              </div>
+              <div class="pieza pieza--texto">
+                <span class="pieza__texto pieza__texto--m1">Te ayudamos a elegir según la luz que tengas.</span>
+                <span class="pieza__texto pieza__texto--m3">Vi tu página. ¿Puedo pasar el sábado a la mañana?</span>
+              </div>
+              <span class="pieza pieza--boton">
+                <span class="pieza__boton pieza__boton--m1">Consultanos</span>
+                <span class="pieza__boton pieza__boton--m2">Guardar cambios</span>
+                <span class="pieza__boton pieza__boton--m3">Responder</span>
+              </span>
+            </div>
+            <script>
+              // Con JS el escenario arranca disperso antes del primer pintado; sin JS queda armado en M1.
+              document.querySelector('.hero-piezas').dataset.moment = 'scattered';
+            </script>
+            <div class="hero-piezas-controles" hidden>
+              <div class="hero-piezas-momentos" role="group" aria-label="Momentos del ejemplo">
+                <button type="button" class="hero-piezas-momento" data-momento="1" aria-pressed="true">Se arma</button>
+                <button type="button" class="hero-piezas-momento" data-momento="2" aria-pressed="false">La cambiás vos</button>
+                <button type="button" class="hero-piezas-momento" data-momento="3" aria-pressed="false">Pueden escribirte</button>
+              </div>
+              <div class="hero-piezas-fila">
+                <p class="hero-piezas-ejemplo">Ejemplo</p>
+                <button type="button" class="hero-piezas-control" data-control>Pausar animación</button>
+              </div>
+            </div>
+          </div>
+          <p class="rw-visually-hidden" data-descripcion-momento>Momento 1, se arma: el encabezado, la foto, el título, el texto y el botón de la página de Vivero La Tipa ya están en su lugar.</p>
+          <p class="rw-visually-hidden" role="status" aria-live="polite" data-anuncio></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="hero-piezas-espaciador" aria-label="Espacio para probar la pausa fuera de pantalla">
+      <div class="rw-container">
+        <p>Seguí bajando para comprobar que se detiene fuera de pantalla.</p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Mismo criterio que assets/js/modules/fonts.js: pide las webfonts cuando la página terminó de cargar.
+    (() => {
+      const configuration = document.querySelector('meta[name="rw-font-stylesheet"]');
+      const href = configuration?.getAttribute('content');
+      if (!href) return;
+      const load = () => {
+        if (document.querySelector('link[data-web-fonts]')) return;
+        const stylesheet = document.createElement('link');
+        stylesheet.rel = 'stylesheet';
+        stylesheet.href = href;
+        stylesheet.dataset.webFonts = '';
+        document.head.append(stylesheet);
+      };
+      const schedule = () => {
+        if ('requestIdleCallback' in window) {
+          window.requestIdleCallback(load, { timeout: 1500 });
+        } else {
+          window.setTimeout(load, 0);
+        }
+      };
+      if (document.readyState === 'complete') schedule();
+      else window.addEventListener('load', schedule, { once: true });
+    })();
+  </script>
+</body>
+
+</html>

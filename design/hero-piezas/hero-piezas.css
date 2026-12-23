@@ -1,0 +1,689 @@
+/* Hero «piezas sueltas» — escenario, piezas y poses (etapa 1: fotogramas quietos).
+   Fuente única de poses para la animación futura: cada pieza lee --x, --y, --r y --s,
+   definidos por [data-moment="1|2|3|scattered"]. El tamaño de maquetación (--w, --h)
+   es uno por layout; la posición, el giro y la escala salen solo de transform.
+   El marco es el contenedor de consulta: con 420 px o menos pasa al layout de celular. */
+
+.hero-piezas-marco {
+  container-type: inline-size;
+  inline-size: 100%;
+  max-inline-size: 628px;
+  margin-inline: auto;
+}
+
+.hero-piezas {
+  --ry: 1;
+  position: relative;
+  inline-size: 100%;
+  aspect-ratio: 1;
+}
+
+/* ---------- Piezas ---------- */
+
+.pieza {
+  --r: 0;
+  --s: 1;
+  --x: 0;
+  --y: 0;
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  display: flex;
+  box-sizing: border-box;
+  inline-size: calc(var(--w) * 1cqw);
+  block-size: calc(var(--h) * var(--ry) * 1cqw);
+  border-block-end: 4px solid var(--rw-color-text-muted);
+  border-radius: var(--rw-radius-md);
+  background: var(--rw-color-text);
+  color: var(--rw-color-page);
+  font-family: var(--rw-font-body);
+  font-size: clamp(15px, 3cqw, 18px);
+  line-height: 1.3;
+  transform:
+    translate(calc(var(--x) * 1cqw), calc(var(--y) * var(--ry) * 1cqw))
+    translateY(calc(var(--asentar, 0) * 2px))
+    rotate(calc(var(--r) * 1deg)) scale(var(--s));
+}
+
+.pieza--encabezado { --w: 80; --h: 10; }
+.pieza--foto       { --w: 80; --h: 36; }
+.pieza--titulo     { --w: 72; --h: 11; }
+.pieza--texto      { --w: 72; --h: 13; }
+.pieza--boton      { --w: 40; --h: 10; }
+
+/* ---------- Contenido por momento (mismo DOM en todas las etapas) ---------- */
+
+.pieza__encabezado,
+.pieza__titulo,
+.pieza__texto,
+.pieza__boton {
+  display: none;
+  min-inline-size: 0;
+}
+
+.hero-piezas[data-moment="1"] .pieza__encabezado--m1,
+.hero-piezas[data-moment="scattered"] .pieza__encabezado--m1,
+.hero-piezas[data-moment="2"] .pieza__encabezado--m2,
+.hero-piezas[data-moment="3"] .pieza__encabezado--m3 {
+  display: flex;
+}
+
+.hero-piezas[data-moment="1"] .pieza__titulo--m1,
+.hero-piezas[data-moment="scattered"] .pieza__titulo--m1,
+.hero-piezas[data-moment="2"] .pieza__titulo--m2,
+.hero-piezas[data-moment="3"] .pieza__titulo--m3 {
+  display: block;
+}
+
+.hero-piezas[data-moment="1"] .pieza__texto--m1,
+.hero-piezas[data-moment="2"] .pieza__texto--m1,
+.hero-piezas[data-moment="scattered"] .pieza__texto--m1,
+.hero-piezas[data-moment="3"] .pieza__texto--m3 {
+  display: block;
+}
+
+.hero-piezas[data-moment="1"] .pieza__boton--m1,
+.hero-piezas[data-moment="scattered"] .pieza__boton--m1,
+.hero-piezas[data-moment="2"] .pieza__boton--m2,
+.hero-piezas[data-moment="3"] .pieza__boton--m3 {
+  display: block;
+}
+
+/* ---------- Encabezado (E) ---------- */
+
+.pieza--encabezado {
+  align-items: center;
+  justify-content: space-between;
+  gap: 2cqw;
+  padding-inline: clamp(8px, 2.4cqw, 15px);
+  border-block-end-color: var(--rw-color-surface-deep);
+  background: var(--rw-color-section-accent);
+  color: var(--rw-color-text);
+  font-weight: 600;
+}
+
+.pieza__encabezado {
+  inline-size: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2cqw;
+}
+
+.pieza__marca {
+  white-space: nowrap;
+}
+
+.pieza__menu {
+  flex: 0 0 auto;
+  inline-size: clamp(16px, 4cqw, 20px);
+  block-size: clamp(16px, 4cqw, 20px);
+}
+
+.pieza__nota {
+  color: var(--rw-color-text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.pieza__chip {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: var(--rw-radius-pill);
+  background: var(--rw-color-accent-surface);
+  color: var(--rw-color-text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+/* ---------- Foto (F) ---------- */
+
+.pieza--foto {
+  display: block;
+  padding: clamp(4px, 1.2cqw, 8px);
+  border-block-end-color: var(--rw-color-text-muted);
+  border-radius: var(--rw-radius-lg);
+  background: var(--rw-color-text);
+}
+
+.pieza__foto {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: calc(var(--rw-radius-lg) - 2px);
+  background-color: var(--rw-color-surface-muted);
+  background-image: url("img/vivero-macetas.webp");
+  background-position: center;
+  background-size: cover;
+}
+
+.hero-piezas[data-moment="2"] .pieza__foto,
+.hero-piezas[data-moment="3"] .pieza__foto {
+  background-image: url("img/lavanda-macetas.webp");
+}
+
+.pieza__chip-foto {
+  display: none;
+  position: absolute;
+  inset-block-start: clamp(8px, 2cqw, 14px);
+  inset-inline-end: clamp(8px, 2cqw, 14px);
+  padding: 3px 8px;
+  border-radius: var(--rw-radius-pill);
+  background: var(--rw-color-action);
+  color: var(--rw-color-on-action);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.hero-piezas[data-moment="2"] .pieza__chip-foto {
+  display: inline-flex;
+}
+
+/* ---------- Título (T) ---------- */
+
+.pieza--titulo {
+  align-items: center;
+  padding-inline: clamp(6px, 2.4cqw, 15px);
+  font-family: var(--rw-font-title);
+  font-size: clamp(20px, 5cqw, 30px);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+
+.pieza__titulo {
+  white-space: nowrap;
+}
+
+.pieza__caret {
+  display: inline-block;
+  inline-size: 2px;
+  block-size: 0.9em;
+  margin-inline-start: 2px;
+  border-radius: 1px;
+  background: var(--rw-color-action);
+  vertical-align: -0.06em;
+}
+
+/* En M2 el título es la pieza en edición. */
+.hero-piezas[data-moment="2"] .pieza--titulo {
+  outline: 2px dashed var(--rw-color-action);
+  outline-offset: 4px;
+}
+
+/* En M3 título y texto se tocan y leen como una sola burbuja: sin borde inferior
+   en el título y con las esquinas del encuentro rectas; el borde inferior queda en X. */
+.hero-piezas[data-moment="3"] .pieza--titulo {
+  align-items: flex-end;
+  padding-block-end: clamp(6px, 1.4cqw, 9px);
+  border-block-end-width: 0;
+  border-start-start-radius: var(--rw-radius-lg);
+  border-start-end-radius: var(--rw-radius-lg);
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  /* Extiende el relleno 2 px por debajo: tapa la hairline subpíxel del encuentro con X,
+     que se pinta encima con el mismo color. */
+  box-shadow: 0 2px 0 var(--rw-color-text);
+}
+
+/* ---------- Texto (X) ---------- */
+
+.pieza--texto {
+  align-items: center;
+  padding: clamp(4px, 1cqw, 7px) clamp(8px, 2.4cqw, 15px);
+  line-height: 1.35;
+}
+
+.hero-piezas[data-moment="3"] .pieza--texto {
+  align-items: flex-start;
+  padding-block-start: clamp(4px, 1cqw, 7px);
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+  border-end-start-radius: var(--rw-radius-lg);
+  border-end-end-radius: var(--rw-radius-lg);
+}
+
+/* ---------- Botón (B) ---------- */
+
+.pieza--boton {
+  align-items: center;
+  justify-content: center;
+  padding-inline: clamp(8px, 2.4cqw, 15px);
+  border-block-end-color: var(--rw-color-accent);
+  background: var(--rw-color-action);
+  color: var(--rw-color-on-action);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.pieza__boton {
+  white-space: nowrap;
+}
+
+/* ---------- Poses: escritorio (por defecto) ---------- */
+
+.hero-piezas[data-moment="1"] .pieza--encabezado { --x: 10; --y: 4; --r: 0; --s: 1; }
+.hero-piezas[data-moment="1"] .pieza--foto       { --x: 10; --y: 15; --r: 0; --s: 1; }
+.hero-piezas[data-moment="1"] .pieza--titulo     { --x: 10; --y: 54; --r: 0; --s: 1; }
+.hero-piezas[data-moment="1"] .pieza--texto      { --x: 10; --y: 66; --r: 0; --s: 1; }
+.hero-piezas[data-moment="1"] .pieza--boton      { --x: 10; --y: 83; --r: 0; --s: 1; }
+
+.hero-piezas[data-moment="2"] .pieza--encabezado { --x: 10; --y: 3; --r: 0; --s: 1; }
+.hero-piezas[data-moment="2"] .pieza--foto       { --x: 14; --y: 16; --r: 0; --s: 1; }
+.hero-piezas[data-moment="2"] .pieza--titulo     { --x: 18; --y: 55; --r: 0; --s: 1; }
+.hero-piezas[data-moment="2"] .pieza--texto      { --x: 10; --y: 69; --r: 0; --s: 1; }
+.hero-piezas[data-moment="2"] .pieza--boton      { --x: 50; --y: 85; --r: 0; --s: 1; }
+
+/* M3: la foto conserva su caja de maquetación (80 × 36) y se ve a escala 0.5.
+   --x/--y compensan el centro para que la caja visible caiga en 18, 25, 40 × 18. */
+.hero-piezas[data-moment="3"] .pieza--encabezado { --x: 6; --y: 10; --r: 0; --s: 1; }
+.hero-piezas[data-moment="3"] .pieza--foto       { --x: -2; --y: 16; --r: 0; --s: 0.5; }
+.hero-piezas[data-moment="3"] .pieza--titulo     { --x: 18; --y: 45; --r: 0; --s: 1; }
+.hero-piezas[data-moment="3"] .pieza--texto      { --x: 18; --y: 56; --r: 0; --s: 1; }
+.hero-piezas[data-moment="3"] .pieza--boton      { --x: 50; --y: 74; --r: 0; --s: 1; }
+
+/* Dispersas: --x/--y = centro pedido − mitad de la caja de maquetación. */
+.hero-piezas[data-moment="scattered"] .pieza--encabezado { --x: 4; --y: 3; --r: -6; --s: 0.94; }
+.hero-piezas[data-moment="scattered"] .pieza--foto       { --x: 22; --y: 10; --r: 5; --s: 0.8; }
+.hero-piezas[data-moment="scattered"] .pieza--titulo     { --x: 0; --y: 51.5; --r: -4; --s: 0.94; }
+.hero-piezas[data-moment="scattered"] .pieza--texto      { --x: 27; --y: 66.5; --r: 4; --s: 0.94; }
+.hero-piezas[data-moment="scattered"] .pieza--boton      { --x: 12; --y: 85; --r: -8; --s: 0.94; }
+
+/* ---------- Layout de celular (contenedor de 420 px o menos) ---------- */
+
+@container (max-width: 420px) {
+  .hero-piezas {
+    --ry: calc(360 / 330);
+    aspect-ratio: 330 / 360;
+  }
+
+  .pieza--encabezado { --w: 92; --h: 13; }
+  .pieza--foto       { --w: 92; --h: 33; }
+  .pieza--titulo     { --w: 86; --h: 13; }
+  .pieza--texto      { --w: 86; --h: 18; }
+  .pieza--boton      { --w: 54; --h: 13; }
+
+  .pieza__nota {
+    display: none;
+  }
+
+  .hero-piezas[data-moment="1"] .pieza--encabezado { --x: 4; --y: 1; --r: 0; --s: 1; }
+  .hero-piezas[data-moment="1"] .pieza--foto       { --x: 4; --y: 15.5; --r: 0; --s: 1; }
+  .hero-piezas[data-moment="1"] .pieza--titulo     { --x: 4; --y: 50; --r: 0; --s: 1; }
+  .hero-piezas[data-moment="1"] .pieza--texto      { --x: 4; --y: 64.5; --r: 0; --s: 1; }
+  .hero-piezas[data-moment="1"] .pieza--boton      { --x: 4; --y: 84.5; --r: 0; --s: 1; }
+
+  .hero-piezas[data-moment="2"] .pieza--encabezado { --x: 4; --y: 1; --r: 0; --s: 1; }
+  .hero-piezas[data-moment="2"] .pieza--foto       { --x: 6; --y: 15.5; --r: 0; --s: 1; }
+  .hero-piezas[data-moment="2"] .pieza--titulo     { --x: 10; --y: 50; --r: 0; --s: 1; }
+  .hero-piezas[data-moment="2"] .pieza--texto      { --x: 4; --y: 64.5; --r: 0; --s: 1; }
+  .hero-piezas[data-moment="2"] .pieza--boton      { --x: 42; --y: 84.5; --r: 0; --s: 1; }
+
+  /* M3: caja de maquetación 92 × 33 a escala 0.5; la caja visible cae en 10, 18, 46 × 16.5. */
+  .hero-piezas[data-moment="3"] .pieza--encabezado { --x: 2; --y: 3; --r: 0; --s: 1; }
+  .hero-piezas[data-moment="3"] .pieza--foto       { --x: -13; --y: 9.75; --r: 0; --s: 0.5; }
+  .hero-piezas[data-moment="3"] .pieza--titulo     { --x: 10; --y: 37; --r: 0; --s: 1; }
+  .hero-piezas[data-moment="3"] .pieza--texto      { --x: 10; --y: 50; --r: 0; --s: 1; }
+  .hero-piezas[data-moment="3"] .pieza--boton      { --x: 44; --y: 75; --r: 0; --s: 1; }
+
+  .hero-piezas[data-moment="scattered"] .pieza--encabezado { --x: 1; --y: -0.5; --r: -3; --s: 0.94; }
+  .hero-piezas[data-moment="scattered"] .pieza--foto       { --x: 7; --y: 14.5; --r: 3; --s: 0.8; }
+  .hero-piezas[data-moment="scattered"] .pieza--titulo     { --x: 2; --y: 50.5; --r: -4; --s: 0.94; }
+  .hero-piezas[data-moment="scattered"] .pieza--texto      { --x: 11; --y: 65; --r: 3; --s: 0.94; }
+  .hero-piezas[data-moment="scattered"] .pieza--boton      { --x: 10; --y: 85.5; --r: -6; --s: 0.94; }
+}
+
+/* Por debajo de 300 px el título de M2 no entra en su pieza: se reduce solo en
+   ese rango, sin bajar de 16 px, y vuelve a la escala normal a los 300 px. */
+@container (max-width: 299.98px) {
+  .pieza--titulo {
+    font-size: clamp(16px, calc(8cqw - 4px), 20px);
+  }
+}
+
+/* ---------- Etiqueta «Ejemplo», fuera del escenario y debajo ---------- */
+
+.hero-piezas-ejemplo {
+  display: inline-flex;
+  margin-block-start: 0.5rem;
+  padding: 2px 8px;
+  border-radius: var(--rw-radius-pill);
+  background: var(--rw-color-accent-surface);
+  color: var(--rw-color-text);
+  font-family: var(--rw-font-body);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* En M3 la etiqueta «Ejemplo» vive dentro del encabezado: la de afuera se oculta
+   sin quitar su espacio, para que nada salte entre momentos. */
+.hero-piezas[data-moment="3"] + .hero-piezas-ejemplo {
+  visibility: hidden;
+}
+
+/* ---------- Etapa 2: prototipo animado ----------
+   Todo lo que sigue se activa solo cuando el motor agrega data-prototipo al
+   escenario. Sin JS (y en momentos.html) no existe ese atributo: rigen las
+   reglas de la etapa 1, sin cambios. */
+
+.hero-piezas[data-prototipo] .pieza--encabezado { z-index: 1; }
+.hero-piezas[data-prototipo] .pieza--foto { z-index: 2; }
+.hero-piezas[data-prototipo] .pieza--titulo { z-index: 3; }
+.hero-piezas[data-prototipo] .pieza--texto { z-index: 4; }
+.hero-piezas[data-prototipo] .pieza--boton { z-index: 5; }
+
+/* Sombra suave y neutra que sigue al despegue (lift), sin resplandor. */
+.hero-piezas[data-prototipo] .pieza::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 20px 36px var(--rw-color-shadow);
+  content: "";
+  opacity: var(--lift, 0);
+  pointer-events: none;
+}
+
+/* Contenido desacoplado de la pose: cada variante se superpone y el motor
+   controla su opacidad; en reposo mandan los atributos data-e/f/t/x/b. */
+.hero-piezas[data-prototipo] .pieza--encabezado {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+}
+
+.hero-piezas[data-prototipo] .pieza__encabezado {
+  display: flex;
+  grid-area: 1 / 1;
+  inline-size: 100%;
+  min-inline-size: 0;
+  align-items: center;
+  justify-content: space-between;
+  opacity: 0;
+}
+
+.hero-piezas[data-prototipo] .pieza--titulo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  justify-items: start;
+  padding-block-end: 0;
+  border-block-end: 4px solid var(--rw-color-text-muted);
+  border-start-start-radius: var(--rw-radius-md);
+  border-start-end-radius: var(--rw-radius-md);
+  border-end-start-radius: var(--rw-radius-md);
+  border-end-end-radius: var(--rw-radius-md);
+  outline: none;
+  box-shadow: none;
+}
+
+.hero-piezas[data-prototipo] .pieza__titulo {
+  display: block;
+  grid-area: 1 / 1;
+  opacity: 0;
+}
+
+.hero-piezas[data-prototipo] .pieza--texto {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  border-block-end: 4px solid var(--rw-color-text-muted);
+  border-start-start-radius: var(--rw-radius-md);
+  border-start-end-radius: var(--rw-radius-md);
+  border-end-start-radius: var(--rw-radius-md);
+  border-end-end-radius: var(--rw-radius-md);
+  box-shadow: none;
+}
+
+.hero-piezas[data-prototipo] .pieza__texto {
+  display: block;
+  grid-area: 1 / 1;
+  opacity: 0;
+}
+
+.hero-piezas[data-prototipo] .pieza--boton {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  justify-items: center;
+}
+
+.hero-piezas[data-prototipo] .pieza__boton {
+  display: block;
+  grid-area: 1 / 1;
+  opacity: 0;
+}
+
+.hero-piezas[data-prototipo][data-e="m1"] .pieza__encabezado--m1,
+.hero-piezas[data-prototipo][data-e="m2"] .pieza__encabezado--m2,
+.hero-piezas[data-prototipo][data-e="m3"] .pieza__encabezado--m3,
+.hero-piezas[data-prototipo][data-t="m1"] .pieza__titulo--m1,
+.hero-piezas[data-prototipo][data-t="m2"] .pieza__titulo--m2,
+.hero-piezas[data-prototipo][data-t="m3"] .pieza__titulo--m3,
+.hero-piezas[data-prototipo][data-x="m1"] .pieza__texto--m1,
+.hero-piezas[data-prototipo][data-x="m3"] .pieza__texto--m3,
+.hero-piezas[data-prototipo][data-b="m1"] .pieza__boton--m1,
+.hero-piezas[data-prototipo][data-b="m2"] .pieza__boton--m2,
+.hero-piezas[data-prototipo][data-b="m3"] .pieza__boton--m3 {
+  opacity: 1;
+}
+
+/* Foto: la capa de lavanda se cruza con opacidad; la base siempre es la primera. */
+.hero-piezas[data-prototipo] .pieza__foto {
+  position: relative;
+  background-image: url("img/vivero-macetas.webp");
+}
+
+.hero-piezas[data-prototipo] .pieza__foto::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-image: url("img/lavanda-macetas.webp");
+  background-position: center;
+  background-size: cover;
+  content: "";
+  opacity: var(--foto-op, 0);
+  pointer-events: none;
+}
+
+.hero-piezas[data-prototipo][data-f="m2"] .pieza__foto::after {
+  opacity: var(--foto-op, 1);
+}
+
+.hero-piezas[data-prototipo] .pieza__chip-foto {
+  display: inline-flex;
+  opacity: var(--chip-op, 0);
+  pointer-events: none;
+}
+
+.hero-piezas[data-prototipo][data-chip-foto] .pieza__chip-foto {
+  opacity: var(--chip-op, 1);
+}
+
+/* Edición del título: contorno discontinuo y cursor parpadeante (sin coreografía). */
+.hero-piezas[data-prototipo][data-editando-titulo] .pieza--titulo {
+  outline: 2px dashed var(--rw-color-action);
+  outline-offset: 4px;
+}
+
+.hero-piezas[data-prototipo] .pieza__titulo--m1::after {
+  display: none;
+  inline-size: 2px;
+  block-size: 0.9em;
+  margin-inline-start: 2px;
+  border-radius: 1px;
+  background: var(--rw-color-action);
+  content: "";
+  vertical-align: -0.06em;
+}
+
+.hero-piezas[data-prototipo][data-caret="m1"] .pieza__titulo--m1::after {
+  display: inline-block;
+}
+
+.hero-piezas[data-prototipo] .pieza__titulo--m2 .pieza__caret {
+  visibility: hidden;
+}
+
+.hero-piezas[data-prototipo][data-caret="m2"] .pieza__titulo--m2 .pieza__caret {
+  visibility: visible;
+}
+
+/* Burbuja T/X: las esquinas se unen solo cuando el estado lo indica (las
+   piezas ya están separadas o en vuelo, así el cambio no salta a la vista). */
+.hero-piezas[data-prototipo][data-burbuja] .pieza--titulo {
+  align-items: end;
+  padding-block-end: clamp(6px, 1.4cqw, 9px);
+  border-block-end-width: 0;
+  border-start-start-radius: var(--rw-radius-lg);
+  border-start-end-radius: var(--rw-radius-lg);
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  box-shadow: 0 2px 0 var(--rw-color-text);
+}
+
+.hero-piezas[data-prototipo][data-burbuja] .pieza--texto {
+  align-items: start;
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+  border-end-start-radius: var(--rw-radius-lg);
+  border-end-end-radius: var(--rw-radius-lg);
+}
+
+/* ---------- Controles del prototipo ---------- */
+
+.hero-piezas-controles {
+  display: grid;
+  gap: var(--rw-space-3);
+  margin-block-start: var(--rw-space-4);
+  font-family: var(--rw-font-body);
+}
+
+.hero-piezas-controles[hidden] {
+  display: none;
+}
+
+.hero-piezas-momentos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rw-space-2);
+}
+
+.hero-piezas-momento,
+.hero-piezas-control {
+  min-block-size: 44px;
+  padding: var(--rw-space-2) var(--rw-space-4);
+  border: var(--rw-border-thin) solid var(--rw-color-border-control);
+  border-radius: var(--rw-radius-md);
+  background: var(--rw-color-surface);
+  color: var(--rw-color-text);
+  font-family: var(--rw-font-body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.hero-piezas-momento {
+  position: relative;
+  white-space: nowrap;
+}
+
+.hero-piezas-momento::after {
+  position: absolute;
+  inset-block-end: 5px;
+  inset-inline: var(--rw-space-3);
+  block-size: 2px;
+  border-radius: var(--rw-radius-pill);
+  background: var(--rw-color-action);
+  content: "";
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--rw-motion-duration-base) var(--rw-motion-ease-out);
+}
+
+.hero-piezas-momento[aria-pressed="true"]::after {
+  transform: scaleX(1);
+}
+
+.hero-piezas-momento:focus-visible,
+.hero-piezas-control:focus-visible {
+  outline: 2px solid var(--rw-color-focus);
+  outline-offset: 3px;
+}
+
+.hero-piezas-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rw-space-3);
+}
+
+.hero-piezas-controles .hero-piezas-ejemplo {
+  margin-block-start: 0;
+}
+
+.hero-piezas-control {
+  flex: 0 0 auto;
+  inline-size: 12.5rem;
+  max-inline-size: 100%;
+  margin-inline-start: auto;
+  padding-inline: var(--rw-space-3);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.hero-piezas-control[hidden] {
+  display: none;
+}
+
+.hero-piezas-controles[data-ejemplo="oculto"] .hero-piezas-ejemplo {
+  visibility: hidden;
+}
+
+/* En celular, tres columnas iguales, 13 px mínimos y texto con salto permitido. */
+@container (max-width: 420px) {
+  .hero-piezas-momentos {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--rw-space-2);
+  }
+
+  .hero-piezas-momento {
+    inline-size: 100%;
+    min-inline-size: 0;
+    padding-inline: var(--rw-space-2);
+    font-size: 13px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hero-piezas-momento:hover,
+  .hero-piezas-control:hover {
+    border-color: var(--rw-color-border-card);
+    background: var(--rw-color-surface-raised);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-piezas-momento::after {
+    transition: none;
+  }
+}
+
+/* Espaciador del prototipo para comprobar la pausa fuera de pantalla. */
+.hero-piezas-espaciador {
+  min-block-size: 100vh;
+  padding-block: var(--rw-space-16);
+  border-block-start: var(--rw-border-thin) solid var(--rw-color-border-soft);
+  color: var(--rw-color-text-muted);
+}
