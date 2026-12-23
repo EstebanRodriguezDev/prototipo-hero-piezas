@@ -623,11 +623,20 @@
 }
 
 .hero-capas-prototipo .hero-capas-pieza__sombra {
+  /* Las sombras se pintan debajo de todos los cortes de foto. */
+  z-index: 0;
   filter: blur(9px) brightness(0);
   transform-origin: center;
 }
 
-.hero-capas-prototipo .hero-capas-pieza__tenue { filter: brightness(0.9); }
+.hero-capas-prototipo .hero-capas-pieza > img:not(.hero-capas-pieza__sombra):not(.hero-capas-pieza__tenue) {
+  z-index: 1;
+}
+
+.hero-capas-prototipo .hero-capas-pieza__tenue {
+  z-index: 2;
+  filter: brightness(0.9);
+}
 
 .hero-capas-prototipo .hero-capas-pieza__suelta,
 .hero-capas-prototipo .hero-capas-foto--suelta { filter: none; }

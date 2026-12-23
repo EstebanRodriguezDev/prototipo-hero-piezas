@@ -22,7 +22,8 @@ const INDICE_ORIGINAL = { placa: 0, contenido: 1, estructura: 2 };
 const Z_BASE = { estructura: 1, contenido: 2, placa: 3 };
 const SUELTAS = new Set(['foto', 'boton', 'tarjeta-montana', 'tarjeta-lago', 'tarjeta-bosque']);
 const CAMPOS_PIEZA = [
-  'x', 'y', 's', 'r', 'o', 'casa', 'suelta', 'nueva', 'sombra', 'tenue', 'sombraEscala',
+  'x', 'y', 's', 'r', 'o', 'casa', 'suelta', 'nueva', 'nuevaSuelta',
+  'sombra', 'sombraNueva', 'tenue', 'sombraEscala', 'sombraNuevaEscala',
   'sx', 'sy', 'ss', 'sr', 'nx', 'ny', 'ns', 'nr',
 ];
 
@@ -242,7 +243,8 @@ function piezaHome(poses, p) {
   const h = poses.home && poses.home[p] ? poses.home[p] : { x: 0, y: 0, s: 1, r: 0 };
   return {
     x: h.x, y: h.y, s: h.s, r: h.r, o: 1,
-    casa: 1, suelta: 0, nueva: 0, sombra: 0, tenue: 0, sombraEscala: 1,
+    casa: 1, suelta: 0, nueva: 0, nuevaSuelta: 0,
+    sombra: 0, sombraNueva: 0, tenue: 0, sombraEscala: 1, sombraNuevaEscala: 1,
     sx: 0, sy: 0, ss: 1, sr: 0,
     nx: 0, ny: 0, ns: 1, nr: 0,
   };
@@ -494,24 +496,49 @@ function estadoCambio(c, poses, opciones) {
     q.sombra = q.suelta;
     q.sombraEscala = 1;
 
-    // Nueva foto: aparece, baja al punto de espera y cae con el muelle.
-    q.nueva = EASE_OUT(clamp01((c - CAMBIO.nuevaApareceIni) / 160));
+    // Nueva foto: aparece con su corte suelto (sin la sombra horneada de la
+    // placa), baja al punto de espera y cae con el muelle. Su sombra propia
+    // sigue nx/ny, aparece con ella y se apaga/encoge hasta el contacto, donde
+    // cruza a su corte de casa igual que las demás piezas.
+    const eAparece = EASE_OUT(clamp01((c - CAMBIO.nuevaApareceIni) / 160));
+    q.nuevaSuelta = eAparece;
     if (c < CAMBIO.nuevaApareceIni) {
       q.nx = 0; q.ny = -9; q.ns = 1; q.nr = 0;
+      q.nueva = 0;
+      q.sombraNueva = 0;
+      q.sombraNuevaEscala = 1;
     } else if (c < CAMBIO.nuevaAcercaFin) {
       const e = EASE_OUT((c - CAMBIO.nuevaApareceIni) / 420);
       q.nx = 0;
       q.ny = -9 + (-HOVER_LIFT + 9) * e;
       q.ns = 1;
       q.nr = 0;
+      q.nueva = 0;
+      q.sombraNueva = eAparece;
+      q.sombraNuevaEscala = 1;
     } else if (c < CAMBIO.nuevaFin) {
       const pd = (c - CAMBIO.nuevaAcercaFin) / CAMBIO.nuevaCaidaDur;
       q.nx = 0;
       q.ny = caidaY(HOVER_LIFT, pd);
       q.ns = 1;
       q.nr = 0;
+      if (c < contacto) {
+        q.nueva = 0;
+        const cae = clamp01((c - CAMBIO.nuevaAcercaFin) / (MUELLE.pContacto * CAMBIO.nuevaCaidaDur));
+        q.sombraNueva = eAparece * (1 - suave(cae));
+        q.sombraNuevaEscala = 1 - 0.12 * suave(cae);
+      } else {
+        q.nueva = suave(clamp01((c - contacto) / 80));
+        q.sombraNueva = 0;
+        q.sombraNuevaEscala = 1;
+        if (c >= contacto + 80) q.nuevaSuelta = 1 - suave(clamp01((c - contacto - 80) / 80));
+      }
     } else {
       q.nx = 0; q.ny = 0; q.ns = 1; q.nr = 0;
+      q.nueva = suave(clamp01((c - contacto) / 80));
+      q.sombraNueva = 0;
+      q.sombraNuevaEscala = 1;
+      if (c >= contacto + 80) q.nuevaSuelta = 1 - suave(clamp01((c - contacto - 80) / 80));
     }
   } else {
     // La vieja se va: se apaga y se achica un poco; la nueva queda en la caja.
@@ -524,6 +551,9 @@ function estadoCambio(c, poses, opciones) {
     q.ss = m2.s * (1 - 0.08 * u);
     q.sr = m2.r + 1.5 * u;
     q.nueva = 1;
+    q.nuevaSuelta = 0;
+    q.sombraNueva = 0;
+    q.sombraNuevaEscala = 1;
     q.nx = 0; q.ny = 0; q.ns = 1; q.nr = 0;
   }
 
@@ -702,7 +732,8 @@ function curvaLevante(t, inicio, poses, p, fotoNueva, caidaInicio) {
   const h = piezaHomeFoto(poses, p, fotoNueva);
   const res = {
     x: h.x, y: h.y, s: h.s, r: h.r, o: 1,
-    casa: h.casa, suelta: 0, nueva: h.nueva, sombra: 0, sombraEscala: 1, tenue: 0,
+    casa: h.casa, suelta: 0, nueva: h.nueva, nuevaSuelta: 0,
+    sombra: 0, sombraNueva: 0, sombraEscala: 1, sombraNuevaEscala: 1, tenue: 0,
     sx: 0, sy: 0, ss: 1, sr: 0,
     nx: 0, ny: 0, ns: 1, nr: 0,
   };
@@ -717,11 +748,17 @@ function curvaLevante(t, inicio, poses, p, fotoNueva, caidaInicio) {
     res.sombra = EASE_OUT(clamp01(rel / 180));
     if (esFoto) {
       if (fotoNueva) {
-        res.casa = 0; res.suelta = 0; res.nueva = 1;
+        // La foto nueva flota con su corte suelto y su sombra propia.
+        res.casa = 0; res.suelta = 0; res.sombra = 0;
+        res.nuevaSuelta = suave(clamp01(rel / 160));
+        res.nueva = 1 - suave(clamp01((rel - 100) / 160));
+        res.sombraNueva = EASE_OUT(clamp01(rel / 180));
+        res.sombraNuevaEscala = 1;
       } else {
         res.suelta = suave(clamp01(rel / 120));
         res.casa = 1 - suave(clamp01((rel - 80) / 120));
-        res.nueva = 0;
+        res.nueva = 0; res.nuevaSuelta = 0;
+        res.sombraNueva = 0; res.sombraNuevaEscala = 1;
       }
     } else if (tieneSuelta) {
       res.suelta = suave(clamp01(rel / 160));
@@ -736,8 +773,14 @@ function curvaLevante(t, inicio, poses, p, fotoNueva, caidaInicio) {
     res.y = h.y - LEVANTAR;
     res.sombra = 1;
     if (esFoto) {
-      if (fotoNueva) { res.casa = 0; res.suelta = 0; res.nueva = 1; }
-      else { res.casa = 0; res.suelta = 1; res.nueva = 0; }
+      if (fotoNueva) {
+        res.casa = 0; res.suelta = 0; res.sombra = 0;
+        res.nueva = 0; res.nuevaSuelta = 1;
+        res.sombraNueva = 1; res.sombraNuevaEscala = 1;
+      } else {
+        res.casa = 0; res.suelta = 1; res.nueva = 0; res.nuevaSuelta = 0;
+        res.sombraNueva = 0; res.sombraNuevaEscala = 1;
+      }
     } else if (tieneSuelta) {
       res.casa = 0; res.suelta = 1;
     } else {
@@ -753,17 +796,31 @@ function curvaLevante(t, inicio, poses, p, fotoNueva, caidaInicio) {
     const cae = clamp01(relCaida / contacto);
     res.sombra = 1 - suave(cae);
     res.sombraEscala = 1 - 0.12 * suave(cae);
+    if (esFoto && fotoNueva) {
+      // Sombra propia de la nueva; cruce suelta→casa en el contacto.
+      res.casa = 0; res.suelta = 0; res.sombra = 0;
+      res.sombraNueva = 1 - suave(cae);
+      res.sombraNuevaEscala = relCaida >= contacto ? 1 : 1 - 0.12 * suave(cae);
+      if (relCaida < contacto) {
+        res.nueva = 0; res.nuevaSuelta = 1;
+      } else {
+        res.nueva = suave(clamp01((relCaida - contacto) / 80));
+        res.nuevaSuelta = 1;
+        if (relCaida >= contacto + 80) res.nuevaSuelta = 1 - suave(clamp01((relCaida - contacto - 80) / 80));
+      }
+      return res;
+    }
+    if (esFoto) {
+      res.nueva = 0; res.nuevaSuelta = 0; res.sombraNueva = 0; res.sombraNuevaEscala = 1;
+    }
     if (relCaida < contacto) {
       if (esFoto) {
-        if (fotoNueva) { res.casa = 0; res.suelta = 0; res.nueva = 1; }
-        else { res.casa = 0; res.suelta = 1; res.nueva = 0; }
+        res.casa = 0; res.suelta = 1;
       } else if (tieneSuelta) {
         res.casa = 0; res.suelta = 1;
       } else {
         res.casa = 1; res.suelta = 0;
       }
-    } else if (esFoto && fotoNueva) {
-      res.casa = 0; res.suelta = 0; res.nueva = 1;
     } else if (esFoto || tieneSuelta) {
       res.casa = suave(clamp01((relCaida - contacto) / 80));
       res.suelta = 1;
@@ -855,8 +912,11 @@ export function estadoCapa(ms, inicio, poses, destino, opciones = {}) {
       q.casa = clamp01(lev.casa + (from.casa - h.casa) * corr);
       q.suelta = clamp01(lev.suelta + (from.suelta - h.suelta) * corr);
       q.nueva = clamp01(lev.nueva + (from.nueva - h.nueva) * corr);
+      q.nuevaSuelta = clamp01(lev.nuevaSuelta + (from.nuevaSuelta - h.nuevaSuelta) * corr);
       q.sombra = clamp01(lev.sombra + (from.sombra - h.sombra) * corr);
+      q.sombraNueva = clamp01(lev.sombraNueva + (from.sombraNueva - h.sombraNueva) * corr);
       q.sombraEscala = lev.sombraEscala + (from.sombraEscala - h.sombraEscala) * corr;
+      q.sombraNuevaEscala = lev.sombraNuevaEscala + (from.sombraNuevaEscala - h.sombraNuevaEscala) * corr;
       q.tenue = clamp01(lev.tenue + (from.tenue - h.tenue) * corr);
       q.sx = h.sx + (from.sx - h.sx) * corr;
       q.sy = h.sy + (from.sy - h.sy) * corr;
@@ -877,8 +937,11 @@ export function estadoCapa(ms, inicio, poses, destino, opciones = {}) {
       q.casa = clamp01(lerp(from.casa, h.casa, ev));
       q.suelta = clamp01(lerp(from.suelta, h.suelta, ev));
       q.nueva = clamp01(lerp(from.nueva, h.nueva, ev));
+      q.nuevaSuelta = clamp01(lerp(from.nuevaSuelta, h.nuevaSuelta, ev));
       q.sombra = clamp01(lerp(from.sombra, h.sombra, ev));
+      q.sombraNueva = clamp01(lerp(from.sombraNueva, h.sombraNueva, ev));
       q.sombraEscala = lerp(from.sombraEscala, h.sombraEscala, ev);
+      q.sombraNuevaEscala = lerp(from.sombraNuevaEscala, h.sombraNuevaEscala, ev);
       q.tenue = clamp01(lerp(from.tenue, h.tenue, ev));
       q.sx = lerp(from.sx, h.sx, ev);
       q.sy = lerp(from.sy, h.sy, ev);
@@ -959,8 +1022,11 @@ export function estadoRetorno(ms, inicio, poses, opciones = {}) {
     q.casa = clamp01(lerp(from.casa, h.casa, ev));
     q.suelta = clamp01(lerp(from.suelta, h.suelta, ev));
     q.nueva = clamp01(lerp(from.nueva, h.nueva, ev));
+    q.nuevaSuelta = clamp01(lerp(from.nuevaSuelta, h.nuevaSuelta, ev));
     q.sombra = clamp01(lerp(from.sombra, h.sombra, ev));
+    q.sombraNueva = clamp01(lerp(from.sombraNueva, h.sombraNueva, ev));
     q.sombraEscala = lerp(from.sombraEscala, h.sombraEscala, ev);
+    q.sombraNuevaEscala = lerp(from.sombraNuevaEscala, h.sombraNuevaEscala, ev);
     q.tenue = clamp01(lerp(from.tenue, h.tenue, ev));
     q.sx = lerp(from.sx, h.sx, ev);
     q.sy = lerp(from.sy, h.sy, ev);
@@ -1079,6 +1145,10 @@ const CLASE_CAPA = { diseno: 'hero-capas-capa--diseno', contenido: 'hero-capas-c
 const NOMBRES_CAPA = { diseno: 'Diseño visual', contenido: 'Contenido', estructura: 'Estructura' };
 const GUIA_BASE = { placa: 69.8333, contenido: 72.3333, estructura: 75.3333 };
 const SOMBRA_DY = 1.852; // 10 px de 540 en cqw
+// La sombra es una copia desenfocada y ennegrecida (brightness(0)): su silueta
+// es negra plena, así que se multiplica por ~34 % (el drop-shadow original era
+// rgb(0 0 0 / 28 %)) para que el borde quede suave y nunca una mancha negra.
+const SOMBRA_ALFA = 0.34;
 const HIT_GRID = 96;
 const HIT_ALFA = 32;
 
@@ -1168,7 +1238,9 @@ function iniciar() {
         casa: el.querySelector('.hero-capas-foto--casa'),
         suelta: el.querySelector('.hero-capas-foto--suelta'),
         nueva: el.querySelector('.hero-capas-foto--nueva'),
+        nuevaSuelta: el.querySelector('.hero-capas-foto--nueva-suelta'),
         sombra: el.querySelector('.hero-capas-pieza__sombra'),
+        sombraNueva: el.querySelector('.hero-capas-pieza__sombra--nueva'),
         tenue: null,
       };
     } else {
@@ -1176,7 +1248,9 @@ function iniciar() {
         casa: el.querySelector('.hero-capas-pieza__casa'),
         suelta: el.querySelector('.hero-capas-pieza__suelta'),
         nueva: null,
+        nuevaSuelta: null,
         sombra: el.querySelector('.hero-capas-pieza__sombra'),
+        sombraNueva: null,
         tenue: el.querySelector('.hero-capas-pieza__tenue'),
       };
     }
@@ -1368,9 +1442,19 @@ function iniciar() {
         fijar(e.nueva, 'opacity', opacidadCss(v.nueva));
         fijar(e.nueva, 'transform', `translate(${cqwCss(v.nx)}, ${cqwCss(v.ny)}) scale(${redondear(v.ns, 4)}) rotate(${redondear(v.nr, 4)}deg)`);
       }
+      if (e.nuevaSuelta) {
+        fijar(e.nuevaSuelta, 'opacity', opacidadCss(v.nuevaSuelta));
+        fijar(e.nuevaSuelta, 'transform', `translate(${cqwCss(v.nx)}, ${cqwCss(v.ny)}) scale(${redondear(v.ns, 4)}) rotate(${redondear(v.nr, 4)}deg)`);
+      }
+      // Sombras: siempre debajo de todos los cortes (DOM + z-index). La vieja
+      // sigue a la foto vieja (sx/sy/ss/sr) y la nueva a la foto nueva (nx/ny/ns/nr).
       if (e.sombra) {
-        fijar(e.sombra, 'opacity', opacidadCss(v.sombra));
+        fijar(e.sombra, 'opacity', opacidadCss(v.sombra * SOMBRA_ALFA));
         fijar(e.sombra, 'transform', `translate(${cqwCss(v.sx)}, ${cqwCss(v.sy + SOMBRA_DY)}) scale(${redondear(v.ss * v.sombraEscala, 4)}) rotate(${redondear(v.sr, 4)}deg)`);
+      }
+      if (e.sombraNueva) {
+        fijar(e.sombraNueva, 'opacity', opacidadCss(v.sombraNueva * SOMBRA_ALFA));
+        fijar(e.sombraNueva, 'transform', `translate(${cqwCss(v.nx)}, ${cqwCss(v.ny + SOMBRA_DY)}) scale(${redondear(v.ns * v.sombraNuevaEscala, 4)}) rotate(${redondear(v.nr, 4)}deg)`);
       }
       if (e.tenue) fijar(e.tenue, 'opacity', opacidadCss(v.tenue));
     }
