@@ -1,13 +1,14 @@
 // Hero «capas» — prototipo animado (design/hero-capas/prototipo.html).
 //
 // Núcleo puro (sin DOM): estadoEn(t, poses, opciones), estadoCapa(...),
-// estadoRetorno(...) y estadoReinicio(...) se pueden importar desde Node para
-// probar la línea de tiempo. El DOM se toca recién en iniciar().
+// estadoRetorno(...), estadoArranque(...) y reanudarEn(...) se pueden importar
+// desde Node para probar la línea de tiempo. El DOM se toca recién en iniciar().
 //
+// Una sola pasada: entrada de planos → vuelo/encastre de piezas → descanso →
+// cambio de foto → mensaje → reposo final (composición con la foto nueva).
 // Criterios de movimiento: solo transform y opacity; un reloj rAF con delta
-// acotado; poses leídas de la CSS (hero-capas.css, bloque del prototipo);
-// entradas con ease-out y salidas más cortas; caídas con un muelle amortiguado
-// de un solo rebote muy chico (<= 1 % del lienzo).
+// acotado; poses leídas de la CSS; entradas ease-out y salidas más cortas;
+// caídas con un muelle amortiguado de un solo rebote muy chico (<= 1 %).
 
 export const PIEZAS = ['encabezado', 'titulo', 'texto', 'foto', 'boton', 'tarjeta-montana', 'tarjeta-lago', 'tarjeta-bosque'];
 export const PLANOS = ['estructura', 'contenido', 'placa'];
@@ -28,8 +29,8 @@ const CAMPOS_PIEZA = [
 export const DELTA_MAXIMO = 50;
 
 // ---------- Entrada de planos (mismos valores que view.js / tokens.css) ----------
-// Duff: 740 + 460 + 600 acumulados; opacidad 0->1 y desplazamiento ±4 % / 10 px
-// con cubic-bezier(0.22, 1, 0.36, 1) (--rw-motion-ease-out).
+// 740 + 460 + 600 acumulados; opacidad 0->1 y desplazamiento ±4 % / 10 px con
+// cubic-bezier(0.22, 1, 0.36, 1) (--rw-motion-ease-out).
 export const ENTRADA = [
   { plano: 'estructura', demora: 0, duracion: 740, signo: -1 },
   { plano: 'contenido', demora: 740, duracion: 460, signo: 1 },
@@ -42,7 +43,7 @@ export const ENTRADA_Y = 1.852; // cqw (10 px de 540)
 export const PIEZAS_INICIO = 1800;
 export const HOVER_LIFT = 3.6; // cqw: punto de espera sobre la caja
 export const ARCO = 3.0; // cqw: comba del acercamiento (solo vertical)
-export const LEVANTAR = 3.8; // cqw: levante al elegir Diseño visual
+export const LEVANTAR = 3.8; // cqw: levante de piezas (3-4 % del lienzo)
 
 // Vuelo de entrada: encabezado, título, texto, foto, botón, tarjetas.
 // Solapados, escalonados 70-110 ms, 600-800 ms cada uno.
@@ -70,18 +71,6 @@ export const VUELO_MOVIL = {
   'tarjeta-bosque': { demora: 500, acerca: 360, caida: 260 },
 };
 
-// Pose separada del fin de ronda (despegue breve, sin soltar las piezas).
-export const SEPARADO = {
-  encabezado: { x: -1.5, y: -3.2, s: 0.95, r: -1.2 },
-  titulo: { x: 1.2, y: -3.6, s: 0.95, r: 1.2 },
-  texto: { x: 2.0, y: -2.9, s: 0.95, r: -1 },
-  foto: { x: 0.5, y: -4.6, s: 0.93, r: 1.4 },
-  boton: { x: -2.4, y: -3.0, s: 0.95, r: -1.5 },
-  'tarjeta-montana': { x: -2.2, y: -2.6, s: 0.94, r: 1 },
-  'tarjeta-lago': { x: 0.4, y: -3.4, s: 0.94, r: -1.2 },
-  'tarjeta-bosque': { x: 2.6, y: -3.0, s: 0.94, r: 1.5 },
-};
-
 // Pila de capas: mismos valores que view.js (rw-blocks/hero).
 export const SLOT_STEP = 14;
 export const EXTRACTION_X = 25;
@@ -91,23 +80,17 @@ export const STACK_DURACION = 900;
 
 export const CRUCE = 180;
 export const DURACION_RETORNO = 520;
-export const DURACION_REINICIO = 420;
+export const DURACION_ARRANQUE = 420; // fundido previo al arranque (espera de imágenes)
 
 // ---------- Línea de tiempo (ms absolutos) ----------
 export const TIEMPOS = {
   armado: 3020, // todas las piezas asentadas
   retencion: 2400,
-  cambio: 5420, // 3020 + 2400
+  cambio: 5420, // 3020 + 2400 (descanso)
   cambioDur: 4060, // incluye el cruce de 180 ms al volver a la composición
   mensaje: 9480, // 5420 + 4060
-  mensajeDur: 4600,
-  finRonda1: 14080, // 9480 + 4600
-  rondaFin: 1625,
-  ronda2: 15705, // fin del reasiento de la ronda 1
-  cambio2: 18105, // 15705 + 2400
-  mensaje2: 22165, // 18105 + 4060
-  finRonda2: 26765, // 22165 + 4600
-  finCiclo: 28390, // 26765 + 1625
+  mensajeDur: 5560, // botón → tarjetas → mensaje (3.6 s) → Lago reasienta
+  finCiclo: 15040, // 9480 + 5560: reposo final con la foto nueva
 };
 export const DURACION_CICLO = TIEMPOS.finCiclo;
 
@@ -125,24 +108,18 @@ const CAMBIO = {
   overlaySalidaFin: 4000,
 };
 
-// Sub-tiempos del mensaje.
+// Sub-tiempos del mensaje (relativos al inicio de `mensaje`).
 const MENSAJE = {
   pulsoFin: 180,
-  tarjetaIni: 120,
-  tarjetaFin: 580,
-  tarjetaSaleIni: 4180,
-  tarjetaSaleFin: 4400,
-  fin: 4600,
-};
-
-// Sub-tiempos del fin de ronda.
-const RONDA_FIN = {
-  levantaDur: 360,
-  paso: 35,
-  asientoIni: 780,
-  caidaDur: 420,
-  cruceIni: 1445,
-  cruceFin: 1625,
+  tarjetasIni: 200,
+  tarjetasPaso: 45,
+  tarjetaEntraIni: 900,
+  tarjetaEntraFin: 1360,
+  tarjetaSaleIni: 4960,
+  tarjetaSaleFin: 5180,
+  lagoCaidaIni: 5180,
+  sueltaIni: 5180,
+  sueltaFin: 5380,
 };
 
 // Selección de capa.
@@ -210,8 +187,7 @@ export function limitarDelta(delta) {
 // ---------- Muelle de caída ----------
 // Respuesta al escalón de un resorte subamortiguado, normalizada para que el
 // primer contacto con la caja sea en pContacto y el segundo cero en p = 1.
-// ζ = 0.55 => rebote = e^(-π ζ/√(1-ζ²)) ≈ 12.6 % del levante (≈ 0.45 cqw),
-// un solo rebote y muy por debajo del 1 % del lienzo.
+// ζ = 0.55 => rebote ≈ 12.6 % del levante (≈ 0.45 cqw), un solo rebote.
 const MUELLE_ZETA = 0.55;
 const MUELLE_K = MUELLE_ZETA / Math.sqrt(1 - MUELLE_ZETA * MUELLE_ZETA);
 const MUELLE_THETA_CONTACTO = Math.PI - Math.atan(1 / MUELLE_K);
@@ -251,6 +227,11 @@ function dipEn(d) {
   return DIP * (1 - EASE_OUT((d - 70) / 180));
 }
 
+const CONTACTO_CAMBIO = CAMBIO.nuevaAcercaFin + MUELLE.pContacto * CAMBIO.nuevaCaidaDur;
+// Instante absoluto del contacto de la foto nueva: desde aquí la foto nueva es
+// la vigente y la original no vuelve en ningún camino.
+export const T_CONTACTO_FOTO = TIEMPOS.cambio + CONTACTO_CAMBIO;
+
 // ---------- Estados base ----------
 
 function planoBase() {
@@ -267,23 +248,35 @@ function piezaHome(poses, p) {
   };
 }
 
-// `conNueva`: la foto nueva ya ocupa la caja (mensaje y comienzo del fin de ronda).
-function armarBase(poses, opciones, conNueva) {
-  const piezas = {};
-  for (const p of PIEZAS) {
-    const q = piezaHome(poses, p);
-    if (conNueva && p === 'foto') {
-      q.casa = 0;
-      q.nueva = 1;
-    }
-    piezas[p] = q;
+function piezaHomeFoto(poses, p, fotoNueva) {
+  const q = piezaHome(poses, p);
+  if (p === 'foto' && fotoNueva) {
+    q.casa = 0;
+    q.nueva = 1;
   }
+  return q;
+}
+
+function capasBase() {
+  return {
+    diseno: { o: 1, guia: 1 },
+    contenido: { o: 1, guia: 1 },
+    estructura: { o: 1, guia: 1 },
+  };
+}
+
+// `conNueva`: la foto nueva ocupa la caja (cambio desde el contacto, mensaje,
+// reposo final y selección posterior al contacto).
+function armarBase(poses, opciones, conNueva) {
+  const nueva = Boolean(conNueva);
+  const piezas = {};
+  for (const p of PIEZAS) piezas[p] = piezaHomeFoto(poses, p, nueva);
   return {
     fase: '',
-    ronda: 0,
     reposo: false,
     pila: false,
     capa: null,
+    fotoNueva: nueva,
     orden: ORDEN_BASE.slice(),
     z: { ...Z_BASE },
     original: 0,
@@ -293,6 +286,7 @@ function armarBase(poses, opciones, conNueva) {
     quad: 0,
     chip: { o: 0, s: 1 },
     mensaje: { o: 0, x: 0, y: 0, s: 1 },
+    capas: capasBase(),
   };
 }
 
@@ -303,8 +297,8 @@ function zDeOrden(orden) {
   return z;
 }
 
-// Recorrido de la tarjeta desde el botón hasta su caja, en cqw del lienzo.
-// Lo mide el renderer una vez por layout (offsetLeft/Top) y lo pasa en opciones.
+// Recorrido de la tarjeta desde su origen medido (la tarjeta Lago levantada)
+// hasta su caja, en cqw del lienzo. Lo mide el renderer una vez por layout.
 function deltaTarjeta(opciones) {
   const d = opciones && opciones.tarjeta;
   if (!d) return { x: 0, y: 0 };
@@ -322,15 +316,15 @@ function indiceLevante(p, movil) {
   return null;
 }
 
-function indiceRondaFin(p, movil) {
-  if (!movil) return PIEZAS.indexOf(p);
-  return indiceLevante(p, movil);
+function asignarPieza(destino, origen) {
+  for (const k of CAMPOS_PIEZA) destino[k] = origen[k];
 }
 
+// Reposo sin animación (arte original completo: reducido, carga previa; sin JS
+// no aplica porque el HTML ya trae data-moment="rest").
 export function estadoReposo(poses, opciones = {}) {
   const est = armarBase(poses, opciones, false);
   est.fase = 'reposo';
-  est.ronda = 0;
   est.reposo = true;
   est.pila = false;
   est.original = 1;
@@ -338,13 +332,24 @@ export function estadoReposo(poses, opciones = {}) {
   return est;
 }
 
-// ---------- Ronda: entrada y vuelo de piezas ----------
+// Reposo final de la pasada: composición (placa + piezas en casa con la foto
+// nueva), los tres planos visibles, nada suelto y sin volver al original.
+export function estadoFinal(poses, opciones = {}) {
+  const est = armarBase(poses, opciones, true);
+  est.fase = 'reposo';
+  est.reposo = true;
+  est.pila = false;
+  est.original = 0;
+  est.comp = 1;
+  return est;
+}
+
+// ---------- Entrada y vuelo de piezas ----------
 
 function estadoEntrada(t, poses, opciones) {
   const movil = Boolean(opciones.movil);
   const est = armarBase(poses, opciones, false);
   est.fase = t < ENTRADA_FIN ? 'entrada' : 'piezas';
-  est.ronda = 1;
 
   for (const cfg of ENTRADA) {
     const u = (t - cfg.demora) / cfg.duracion;
@@ -366,6 +371,10 @@ function estadoEntrada(t, poses, opciones) {
       pl.s = 1;
       pl.o = e;
     }
+    // Cada recuadro con su nombre y su línea aparecen con su plano: misma
+    // opacidad ease-out y la línea crece desde el recuadro hasta el plano.
+    const capa = PLANO_A_CAPA[cfg.plano];
+    if (capa) est.capas[capa] = { o: pl.o, guia: pl.o };
   }
 
   const config = movil ? VUELO_MOVIL : VUELO;
@@ -390,7 +399,6 @@ function estadoEntrada(t, poses, opciones) {
     q.sx = 0; q.sy = 0; q.ss = 1; q.sr = 0;
 
     if (t < inicio) {
-      // Todavía invisible: mismas variantes que el arranque del acercamiento.
       q.x = scat.x; q.y = scat.y; q.s = scat.s; q.r = scat.r; q.o = 0;
       q.casa = tieneSuelta ? 0 : 1;
       q.suelta = tieneSuelta ? 1 : 0;
@@ -422,9 +430,6 @@ function estadoEntrada(t, poses, opciones) {
       }
       q.x = h.x; q.s = h.s; q.r = h.r; q.o = 1;
       if (tieneSuelta) {
-        // La variante suelta se cruza a casa en el contacto sin apagar la
-        // pieza: casa sube debajo (su sombra horneada aparece) y suelta se
-        // desvanece arriba una vez que casa ya está completa.
         q.suelta = 1;
         q.casa = t < contacto ? 0 : suave(clamp01((t - contacto) / 80));
         if (t >= contacto + 80) q.suelta = 1 - suave(clamp01((t - contacto - 80) / 80));
@@ -446,24 +451,14 @@ function estadoEntrada(t, poses, opciones) {
   return est;
 }
 
-// ---------- Retención armada (ronda 1) ----------
+// ---------- Descanso: retención armada sobre el arte original ----------
 
 function estadoArmado(h, poses, opciones) {
   const est = armarBase(poses, opciones, false);
   est.fase = 'armado';
-  est.ronda = 1;
   const w = suave(clamp01(h / CRUCE));
   est.original = w;
   est.comp = 1 - w;
-  return est;
-}
-
-function estadoEspera(poses, opciones) {
-  const est = armarBase(poses, opciones, false);
-  est.fase = 'espera';
-  est.ronda = 2;
-  est.original = 1;
-  est.comp = 0;
   return est;
 }
 
@@ -472,14 +467,15 @@ function estadoEspera(poses, opciones) {
 function estadoCambio(c, poses, opciones) {
   const est = armarBase(poses, opciones, false);
   est.fase = 'cambio';
-  est.ronda = 1;
+  const enContactoFoto = c >= CONTACTO_CAMBIO - 1e-6;
+  est.fotoNueva = enContactoFoto;
   const w = suave(clamp01(c / CRUCE));
   est.original = 1 - w;
   est.comp = w;
 
   const q = est.piezas.foto;
   const m2 = poses.fotoSuelta || { x: 22, y: -11, s: 0.85, r: 3 };
-  const contacto = CAMBIO.nuevaAcercaFin + MUELLE.pContacto * CAMBIO.nuevaCaidaDur;
+  const contacto = CONTACTO_CAMBIO;
 
   if (c < CAMBIO.cruceFin) {
     // Foto original intacta en la caja.
@@ -544,34 +540,48 @@ function estadoCambio(c, poses, opciones) {
   return est;
 }
 
-// ---------- Mensaje ----------
+// ---------- Mensaje: «Ver destinos» → tarjetas → consulta por el Lago ----------
 
 function estadoMensaje(m, poses, opciones) {
+  const movil = Boolean(opciones.movil);
   const est = armarBase(poses, opciones, true);
   est.fase = 'mensaje';
-  est.ronda = 1;
 
-  const press = EASE_OUT(clamp01(m / MENSAJE.pulsoFin)) * (1 - EASE_OUT(clamp01((m - MENSAJE.tarjetaSaleFin) / 200)));
+  // Pulsación del botón (misma pose M3 y mismos tiempos que antes).
+  const press = EASE_OUT(clamp01(m / MENSAJE.pulsoFin))
+    * (1 - EASE_OUT(clamp01((m - MENSAJE.sueltaIni) / (MENSAJE.sueltaFin - MENSAJE.sueltaIni))));
   const b = est.piezas.boton;
   b.y += 0.5 * press;
   b.s *= 1 - 0.04 * press;
   b.tenue = press;
   est.planos.placa.y += dipEn(m);
 
+  // Las tres tarjetas destino levantan con el levante de piezas ya aprobado
+  // (mismo curvaLevante): Montaña y Bosque vuelven a asentarse; Lago queda
+  // arriba (3.8 % del lienzo) hasta que la tarjeta de mensaje termina.
+  const paso = movil ? 0 : MENSAJE.tarjetasPaso;
+  const tarjetas = [['tarjeta-montana', 0], ['tarjeta-lago', 1], ['tarjeta-bosque', 2]];
+  for (const [p, i] of tarjetas) {
+    const inicio = MENSAJE.tarjetasIni + i * paso;
+    const caidaInicio = p === 'tarjeta-lago' ? MENSAJE.lagoCaidaIni : undefined;
+    asignarPieza(est.piezas[p], curvaLevante(m, inicio, poses, p, true, caidaInicio));
+  }
+
+  // Tarjeta de mensaje: mismo movimiento que antes (translate + escala desde
+  // .9 + opacidad) desde el origen medido (centro de la tarjeta Lago levantada).
   const d = deltaTarjeta(opciones);
   const card = est.mensaje;
-  if (m < MENSAJE.tarjetaIni) {
+  if (m < MENSAJE.tarjetaEntraIni) {
     card.o = 0; card.x = d.x; card.y = d.y; card.s = 0.9;
-  } else if (m < MENSAJE.tarjetaFin) {
-    const e = EASE_OUT((m - MENSAJE.tarjetaIni) / (MENSAJE.tarjetaFin - MENSAJE.tarjetaIni));
-    card.o = EASE_OUT(clamp01((m - MENSAJE.tarjetaIni) / 260));
+  } else if (m < MENSAJE.tarjetaEntraFin) {
+    const e = EASE_OUT((m - MENSAJE.tarjetaEntraIni) / (MENSAJE.tarjetaEntraFin - MENSAJE.tarjetaEntraIni));
+    card.o = EASE_OUT(clamp01((m - MENSAJE.tarjetaEntraIni) / 260));
     card.x = d.x * (1 - e);
     card.y = d.y * (1 - e);
     card.s = 0.9 + 0.1 * e;
   } else if (m < MENSAJE.tarjetaSaleIni) {
     card.o = 1; card.x = 0; card.y = 0; card.s = 1;
   } else if (m < MENSAJE.tarjetaSaleFin) {
-    // Sale más rápido de lo que entró (220 ms contra 460 ms).
     const e = EASE_OUT((m - MENSAJE.tarjetaSaleIni) / (MENSAJE.tarjetaSaleFin - MENSAJE.tarjetaSaleIni));
     card.o = 1 - e;
     card.x = d.x * 0.25 * e;
@@ -583,149 +593,16 @@ function estadoMensaje(m, poses, opciones) {
   return est;
 }
 
-// ---------- Fin de ronda ----------
-
-function estadoRondaFin(r, poses, opciones) {
-  const movil = Boolean(opciones.movil);
-  const est = armarBase(poses, opciones, true);
-  est.fase = 'ronda-fin';
-  est.ronda = 1;
-
-  const w = suave(clamp01((r - RONDA_FIN.cruceIni) / (RONDA_FIN.cruceFin - RONDA_FIN.cruceIni)));
-  est.original = w;
-  est.comp = 1 - w;
-
-  for (const p of PIEZAS) {
-    const idx = indiceRondaFin(p, movil);
-    if (idx === null) continue;
-    const t0 = idx * RONDA_FIN.paso;
-    const levantaFin = t0 + RONDA_FIN.levantaDur;
-    const asientaIni = RONDA_FIN.asientoIni + t0;
-    const asientaFin = asientaIni + RONDA_FIN.caidaDur;
-    const contacto = asientaIni + MUELLE.pContacto * RONDA_FIN.caidaDur;
-    const q = est.piezas[p];
-    const h = poses.home[p];
-    const sep = SEPARADO[p];
-    const tieneSuelta = SUELTAS.has(p);
-    const esFoto = p === 'foto';
-    if (r < t0) continue;
-
-    if (r < levantaFin) {
-      const lt = r - t0;
-      const e = EASE_OUT(clamp01(lt / RONDA_FIN.levantaDur));
-      q.x = h.x + sep.x * e;
-      q.y = h.y + sep.y * e;
-      q.s = h.s * (1 + (sep.s - 1) * e);
-      q.r = h.r + sep.r * e;
-      q.sombra = EASE_OUT(clamp01(lt / 180));
-      q.sombraEscala = 1;
-      if (esFoto) {
-        const rv = suave(clamp01(lt / 160));
-        q.nueva = 1 - rv;
-        q.casa = 0;
-        q.suelta = rv;
-      } else if (tieneSuelta) {
-        q.suelta = suave(clamp01(lt / 160));
-        q.casa = 1 - suave(clamp01((lt - 100) / 160));
-      } else {
-        q.casa = 1;
-        q.suelta = 0;
-      }
-      continue;
-    }
-    if (r < asientaIni) {
-      q.x = h.x + sep.x;
-      q.y = h.y + sep.y;
-      q.s = h.s * sep.s;
-      q.r = h.r + sep.r;
-      q.sombra = 1;
-      q.sombraEscala = 1;
-      if (esFoto) {
-        q.nueva = 0; q.casa = 0; q.suelta = 1;
-      } else if (tieneSuelta) {
-        q.casa = 0; q.suelta = 1;
-      } else {
-        q.casa = 1; q.suelta = 0;
-      }
-      continue;
-    }
-    if (r < asientaFin) {
-      const dt = r - asientaIni;
-      const pd = dt / RONDA_FIN.caidaDur;
-      const ex = 1 - EASE_OUT(clamp01(pd / MUELLE.pContacto));
-      q.x = h.x + sep.x * ex;
-      q.s = h.s * (1 + (sep.s - 1) * ex);
-      q.r = h.r + sep.r * ex;
-      q.y = h.y + sep.y * fMuelle(pd);
-      const cae = clamp01(dt / (MUELLE.pContacto * RONDA_FIN.caidaDur));
-      q.sombra = 1 - suave(cae);
-      q.sombraEscala = 1 - 0.12 * suave(cae);
-      q.nueva = 0;
-      if (r < contacto) {
-        if (esFoto) {
-          q.casa = 0; q.suelta = 1;
-        } else if (tieneSuelta) {
-          q.casa = 0; q.suelta = 1;
-        } else {
-          q.casa = 1; q.suelta = 0;
-        }
-      } else if (esFoto || tieneSuelta) {
-        q.casa = suave(clamp01((r - contacto) / 80));
-        q.suelta = 1;
-        if (r >= contacto + 80) q.suelta = 1 - suave(clamp01((r - contacto - 80) / 80));
-      } else {
-        q.casa = 1;
-        q.suelta = 0;
-      }
-      continue;
-    }
-    q.x = h.x; q.y = h.y; q.s = h.s; q.r = h.r;
-    q.casa = 1; q.suelta = 0; q.nueva = 0; q.sombra = 0; q.sombraEscala = 1;
-  }
-
-  let dip = 0;
-  for (const p of ['foto', 'boton']) {
-    const idx = indiceRondaFin(p, movil);
-    if (idx === null) continue;
-    const c = RONDA_FIN.asientoIni + idx * RONDA_FIN.paso + MUELLE.pContacto * RONDA_FIN.caidaDur;
-    dip = Math.max(dip, dipEn(r - c));
-  }
-  est.planos.placa.y += dip;
-  return est;
-}
-
-// ---------- Estado puro en el tiempo t (ms) del ciclo de dos rondas ----------
+// ---------- Estado puro en el tiempo t (ms) de la pasada única ----------
 
 export function estadoEn(t, poses, opciones = {}) {
   const tiempo = Number(t);
-  if (!Number.isFinite(tiempo) || tiempo >= TIEMPOS.finCiclo) return estadoReposo(poses, opciones);
-  if (tiempo <= 0) {
-    const est = estadoEntrada(0, poses, opciones);
-    est.ronda = 1;
-    return est;
-  }
-  let est;
-  if (tiempo < TIEMPOS.armado) {
-    est = estadoEntrada(tiempo, poses, opciones);
-  } else if (tiempo < TIEMPOS.cambio) {
-    est = estadoArmado(tiempo - TIEMPOS.armado, poses, opciones);
-  } else if (tiempo < TIEMPOS.mensaje) {
-    est = estadoCambio(tiempo - TIEMPOS.cambio, poses, opciones);
-  } else if (tiempo < TIEMPOS.finRonda1) {
-    est = estadoMensaje(tiempo - TIEMPOS.mensaje, poses, opciones);
-  } else if (tiempo < TIEMPOS.ronda2) {
-    est = estadoRondaFin(tiempo - TIEMPOS.finRonda1, poses, opciones);
-  } else if (tiempo < TIEMPOS.cambio2) {
-    est = estadoEspera(poses, opciones);
-  } else if (tiempo < TIEMPOS.mensaje2) {
-    est = estadoCambio(tiempo - TIEMPOS.cambio2, poses, opciones);
-  } else if (tiempo < TIEMPOS.finRonda2) {
-    est = estadoMensaje(tiempo - TIEMPOS.mensaje2, poses, opciones);
-  } else {
-    est = estadoRondaFin(tiempo - TIEMPOS.finRonda2, poses, opciones);
-  }
-  est.ronda = tiempo < TIEMPOS.ronda2 ? 1 : 2;
-  return est;
+  if (!Number.isFinite(tiempo) || tiempo >= TIEMPOS.finCiclo) return estadoFinal(poses, opciones);
+  if (tiempo <= 0) return estadoEntrada(0, poses, opciones);
+  if (tiempo < TIEMPOS.armado) return estadoEntrada(tiempo, poses, opciones);
+  if (tiempo < TIEMPOS.cambio) return estadoArmado(tiempo - TIEMPOS.armado, poses, opciones);
+  if (tiempo < TIEMPOS.mensaje) return estadoCambio(tiempo - TIEMPOS.cambio, poses, opciones);
+  return estadoMensaje(tiempo - TIEMPOS.mensaje, poses, opciones);
 }
 
 // ---------- Pila de capas (misma cuenta que stackPose de view.js) ----------
@@ -744,7 +621,8 @@ export function stackPose(original, from, to, progress, selected) {
 // ---------- Selección de capa ----------
 
 export function estadoObjetivoCapa(poses, destino, opciones = {}) {
-  const est = armarBase(poses, opciones, false);
+  const fotoNueva = Boolean(opciones && opciones.fotoNueva);
+  const est = armarBase(poses, opciones, fotoNueva);
   const plano = CAPA_A_PLANO[destino] || 'placa';
   const orden = [plano, ...ORDEN_BASE.filter((p) => p !== plano)];
   est.fase = 'capa';
@@ -784,9 +662,13 @@ function igualEstadoNumerico(a, b) {
   return true;
 }
 
+function opcionesFoto(inicio, opciones) {
+  return { ...opciones, fotoNueva: inicio && inicio.fotoNueva === true };
+}
+
 export function duracionCapa(inicio, poses, destino, opciones = {}) {
   const movil = Boolean(opciones.movil);
-  const objetivo = estadoObjetivoCapa(poses, destino, opciones);
+  const objetivo = estadoObjetivoCapa(poses, destino, opcionesFoto(inicio, opciones));
   const cambiaOrden = inicio.orden.join('|') !== objetivo.orden.join('|');
   const retrasoPila = inicio.original > 0.001 ? CRUCE_PILA : 0;
   const base = retrasoPila + (cambiaOrden ? 450 : 0);
@@ -812,24 +694,35 @@ export function duracionCapa(inicio, poses, destino, opciones = {}) {
   );
 }
 
-// Curva del levante y reasiento de una pieza (al elegir Diseño visual).
-function curvaLevante(t, inicio, poses, p) {
-  const h = poses.home[p];
+// Levante y reasiento de una pieza con el movimiento aprobado:
+// levante 300 ms ease-out, pausa 120 ms y caída con muelle 380 ms. `caidaInicio`
+// permite sostener la pieza arriba (tarjeta Lago en el mensaje) antes de soltarla.
+// `fotoNueva`: la foto vigente es la nueva (se levanta y reasienta la nueva).
+function curvaLevante(t, inicio, poses, p, fotoNueva, caidaInicio) {
+  const h = piezaHomeFoto(poses, p, fotoNueva);
   const res = {
-    x: h.x, y: h.y, s: h.s, r: h.r,
-    casa: 1, suelta: 0, nueva: 0, sombra: 0, sombraEscala: 1, tenue: 0,
+    x: h.x, y: h.y, s: h.s, r: h.r, o: 1,
+    casa: h.casa, suelta: 0, nueva: h.nueva, sombra: 0, sombraEscala: 1, tenue: 0,
+    sx: 0, sy: 0, ss: 1, sr: 0,
+    nx: 0, ny: 0, ns: 1, nr: 0,
   };
   const rel = t - inicio;
   if (rel <= 0) return res;
   const esFoto = p === 'foto';
   const tieneSuelta = SUELTAS.has(p);
+  const inicioCaida = caidaInicio === undefined ? inicio + LEVANTAR_DUR + LEVANTAR_PAUSA : caidaInicio;
   if (rel < LEVANTAR_DUR) {
     const e = EASE_OUT(rel / LEVANTAR_DUR);
     res.y = h.y - LEVANTAR * e;
     res.sombra = EASE_OUT(clamp01(rel / 180));
     if (esFoto) {
-      res.suelta = suave(clamp01(rel / 120));
-      res.casa = 1 - suave(clamp01((rel - 80) / 120));
+      if (fotoNueva) {
+        res.casa = 0; res.suelta = 0; res.nueva = 1;
+      } else {
+        res.suelta = suave(clamp01(rel / 120));
+        res.casa = 1 - suave(clamp01((rel - 80) / 120));
+        res.nueva = 0;
+      }
     } else if (tieneSuelta) {
       res.suelta = suave(clamp01(rel / 160));
       res.casa = 1 - suave(clamp01((rel - 100) / 160));
@@ -839,17 +732,20 @@ function curvaLevante(t, inicio, poses, p) {
     }
     return res;
   }
-  const relCaida = rel - LEVANTAR_DUR - LEVANTAR_PAUSA;
-  if (relCaida < 0) {
+  if (t < inicioCaida) {
     res.y = h.y - LEVANTAR;
     res.sombra = 1;
     if (esFoto) {
-      res.casa = 0; res.suelta = 1;
+      if (fotoNueva) { res.casa = 0; res.suelta = 0; res.nueva = 1; }
+      else { res.casa = 0; res.suelta = 1; res.nueva = 0; }
     } else if (tieneSuelta) {
       res.casa = 0; res.suelta = 1;
+    } else {
+      res.casa = 1; res.suelta = 0;
     }
     return res;
   }
+  const relCaida = t - inicioCaida;
   if (relCaida < LEVANTAR_CAIDA) {
     const pd = relCaida / LEVANTAR_CAIDA;
     const contacto = MUELLE.pContacto * LEVANTAR_CAIDA;
@@ -859,16 +755,20 @@ function curvaLevante(t, inicio, poses, p) {
     res.sombraEscala = 1 - 0.12 * suave(cae);
     if (relCaida < contacto) {
       if (esFoto) {
-        res.casa = 0; res.suelta = 1;
+        if (fotoNueva) { res.casa = 0; res.suelta = 0; res.nueva = 1; }
+        else { res.casa = 0; res.suelta = 1; res.nueva = 0; }
       } else if (tieneSuelta) {
         res.casa = 0; res.suelta = 1;
       } else {
         res.casa = 1; res.suelta = 0;
       }
+    } else if (esFoto && fotoNueva) {
+      res.casa = 0; res.suelta = 0; res.nueva = 1;
     } else if (esFoto || tieneSuelta) {
       res.casa = suave(clamp01((relCaida - contacto) / 80));
       res.suelta = 1;
       if (relCaida >= contacto + 80) res.suelta = 1 - suave(clamp01((relCaida - contacto - 80) / 80));
+      if (esFoto) res.nueva = 0;
     } else {
       res.casa = 1;
       res.suelta = 0;
@@ -880,11 +780,14 @@ function curvaLevante(t, inicio, poses, p) {
 
 // Estado puro de la transición de selección. `inicio` es una instantánea
 // completa (del ciclo o de otra transición): se puede interrumpir en cualquier
-// instante sin saltos porque el desvío muestreado se corrige y decae.
+// instante sin saltos porque el desvío muestreado se corrige y decae. La foto
+// vigente (original antes del contacto, nueva desde el contacto) no retrocede.
 export function estadoCapa(ms, inicio, poses, destino, opciones = {}) {
   const movil = Boolean(opciones.movil);
-  const duracion = duracionCapa(inicio, poses, destino, opciones);
-  const objetivo = estadoObjetivoCapa(poses, destino, opciones);
+  const fotoNueva = inicio && inicio.fotoNueva === true;
+  const o = { ...opciones, fotoNueva };
+  const duracion = duracionCapa(inicio, poses, destino, o);
+  const objetivo = estadoObjetivoCapa(poses, destino, o);
   const tiempo = Math.max(0, Number(ms) || 0);
   if (tiempo >= duracion) return { ...objetivo, reposo: true };
 
@@ -893,7 +796,7 @@ export function estadoCapa(ms, inicio, poses, destino, opciones = {}) {
   const pPila = cambiaOrden ? clamp01((tiempo - retrasoPila) / STACK_DURACION) : 1;
   const ordenActual = cambiaOrden ? (pPila >= 0.5 ? objetivo.orden : inicio.orden) : objetivo.orden;
 
-  const est = armarBase(poses, opciones, false);
+  const est = armarBase(poses, o, fotoNueva);
   est.fase = 'capa';
   est.reposo = false;
   est.pila = true;
@@ -904,6 +807,12 @@ export function estadoCapa(ms, inicio, poses, destino, opciones = {}) {
   const kCruce = EASE_OUT(clamp01(tiempo / CRUCE_PILA));
   est.original = inicio.original * (1 - kCruce);
   est.comp = inicio.comp + (1 - inicio.comp) * kCruce;
+  const kCapas = EASE_OUT(clamp01(tiempo / PLANOS_OP_DURACION));
+  const capasInicio = inicio.capas || capasBase();
+  for (const c of CAPAS) {
+    const from = capasInicio[c] || { o: 1, guia: 1 };
+    est.capas[c] = { o: lerp(from.o, 1, kCapas), guia: lerp(from.guia, 1, kCapas) };
+  }
 
   const corr = 1 - EASE_OUT(clamp01(tiempo / LEVANTAR_ALIVIO));
   for (const plano of PLANOS) {
@@ -932,12 +841,12 @@ export function estadoCapa(ms, inicio, poses, destino, opciones = {}) {
   const base = retrasoPila + (cambiaOrden ? 450 : 0);
   for (const p of PIEZAS) {
     const from = inicio.piezas[p];
-    const h = piezaHome(poses, p);
+    const h = piezaHomeFoto(poses, p, fotoNueva);
     const q = est.piezas[p];
     const idx = indiceLevante(p, movil);
     const levanta = destino === 'diseno' && idx !== null;
     if (levanta) {
-      const lev = curvaLevante(tiempo, base + idx * LEVANTAR_PASO, poses, p);
+      const lev = curvaLevante(tiempo, base + idx * LEVANTAR_PASO, poses, p, fotoNueva);
       q.x = h.x + (from.x - h.x) * corr;
       q.y = lev.y + (from.y - h.y) * corr;
       q.s = h.s + (from.s - h.s) * corr;
@@ -947,45 +856,44 @@ export function estadoCapa(ms, inicio, poses, destino, opciones = {}) {
       q.suelta = clamp01(lev.suelta + (from.suelta - h.suelta) * corr);
       q.nueva = clamp01(lev.nueva + (from.nueva - h.nueva) * corr);
       q.sombra = clamp01(lev.sombra + (from.sombra - h.sombra) * corr);
-      q.sombraEscala = lev.sombraEscala + (from.sombraEscala - 1) * corr;
-      q.tenue = clamp01(lev.tenue + from.tenue * corr);
-      q.sx = from.sx * corr;
-      q.sy = from.sy * corr;
-      q.ss = 1 + (from.ss - 1) * corr;
-      q.sr = from.sr * corr;
-      q.nx = from.nx * corr;
-      q.ny = from.ny * corr;
-      q.ns = 1 + (from.ns - 1) * corr;
-      q.nr = from.nr * corr;
+      q.sombraEscala = lev.sombraEscala + (from.sombraEscala - h.sombraEscala) * corr;
+      q.tenue = clamp01(lev.tenue + (from.tenue - h.tenue) * corr);
+      q.sx = h.sx + (from.sx - h.sx) * corr;
+      q.sy = h.sy + (from.sy - h.sy) * corr;
+      q.ss = h.ss + (from.ss - h.ss) * corr;
+      q.sr = h.sr + (from.sr - h.sr) * corr;
+      q.nx = h.nx + (from.nx - h.nx) * corr;
+      q.ny = h.ny + (from.ny - h.ny) * corr;
+      q.ns = h.ns + (from.ns - h.ns) * corr;
+      q.nr = h.nr + (from.nr - h.nr) * corr;
     } else {
       const e = EASE_OUT(clamp01(tiempo / OTROS_DURACION));
       const ev = EASE_OUT(clamp01(tiempo / 260));
-      const resto = 1 - ev;
       q.x = lerp(from.x, h.x, e);
       q.y = lerp(from.y, h.y, e);
       q.s = lerp(from.s, h.s, e);
       q.r = lerp(from.r, h.r, e);
-      q.o = clamp01(from.o + (1 - from.o) * e);
-      q.casa = clamp01(from.casa + (h.casa - from.casa) * ev);
-      q.suelta = clamp01(from.suelta * resto);
-      q.nueva = clamp01(from.nueva * resto);
-      q.sombra = clamp01(from.sombra * resto);
-      q.sombraEscala = from.sombraEscala + (1 - from.sombraEscala) * ev;
-      q.tenue = clamp01(from.tenue * resto);
-      q.sx = from.sx * resto;
-      q.sy = from.sy * resto;
-      q.ss = 1 + (from.ss - 1) * resto;
-      q.sr = from.sr * resto;
-      q.nx = from.nx * resto;
-      q.ny = from.ny * resto;
-      q.ns = 1 + (from.ns - 1) * resto;
-      q.nr = from.nr * resto;
+      q.o = clamp01(lerp(from.o, 1, e));
+      q.casa = clamp01(lerp(from.casa, h.casa, ev));
+      q.suelta = clamp01(lerp(from.suelta, h.suelta, ev));
+      q.nueva = clamp01(lerp(from.nueva, h.nueva, ev));
+      q.sombra = clamp01(lerp(from.sombra, h.sombra, ev));
+      q.sombraEscala = lerp(from.sombraEscala, h.sombraEscala, ev);
+      q.tenue = clamp01(lerp(from.tenue, h.tenue, ev));
+      q.sx = lerp(from.sx, h.sx, ev);
+      q.sy = lerp(from.sy, h.sy, ev);
+      q.ss = lerp(from.ss, h.ss, ev);
+      q.sr = lerp(from.sr, h.sr, ev);
+      q.nx = lerp(from.nx, h.nx, ev);
+      q.ny = lerp(from.ny, h.ny, ev);
+      q.ns = lerp(from.ns, h.ns, ev);
+      q.nr = lerp(from.nr, h.nr, ev);
     }
   }
 
   // Todo lo que estaba abierto se resuelve: tarjeta y chip salen, contorno se apaga.
   const kSal = EASE_OUT(clamp01(tiempo / SALIDA_DURACION));
-  const d = deltaTarjeta(opciones);
+  const d = deltaTarjeta(o);
   est.quad = inicio.quad * (1 - kSal);
   est.chip.o = inicio.chip.o * (1 - kSal);
   est.chip.s = inicio.chip.s + (inicio.chip.s * 0.96 - inicio.chip.s) * kSal;
@@ -997,10 +905,12 @@ export function estadoCapa(ms, inicio, poses, destino, opciones = {}) {
 }
 
 // Reanudar: restaura el orden de la pila con suavidad y deja la composición
-// armada, que es el compás desde el que sigue el ciclo.
+// armada con la foto vigente; el renderer salta después al compás que
+// corresponde (descanso, mensaje o reposo final).
 export function estadoRetorno(ms, inicio, poses, opciones = {}) {
   const tiempo = Math.max(0, Number(ms) || 0);
-  const objetivo = armarBase(poses, opciones, false);
+  const fotoNueva = inicio && inicio.fotoNueva === true;
+  const objetivo = armarBase(poses, opciones, fotoNueva);
   objetivo.fase = 'retorno';
   objetivo.reposo = true;
   objetivo.pila = true;
@@ -1008,7 +918,7 @@ export function estadoRetorno(ms, inicio, poses, opciones = {}) {
     objetivo.pila = false;
     return objetivo;
   }
-  const est = armarBase(poses, opciones, false);
+  const est = armarBase(poses, opciones, fotoNueva);
   est.fase = 'retorno';
   est.reposo = false;
   est.pila = true;
@@ -1016,6 +926,11 @@ export function estadoRetorno(ms, inicio, poses, opciones = {}) {
   const kCruce = EASE_OUT(clamp01(tiempo / 180));
   est.original = inicio.original * (1 - kCruce);
   est.comp = inicio.comp + (1 - inicio.comp) * kCruce;
+  const capasInicio = inicio.capas || capasBase();
+  for (const c of CAPAS) {
+    const from = capasInicio[c] || { o: 1, guia: 1 };
+    est.capas[c] = { o: lerp(from.o, 1, kCruce), guia: lerp(from.guia, 1, kCruce) };
+  }
   est.orden = tiempo >= 450 ? ORDEN_BASE.slice() : (inicio.orden ? inicio.orden.slice() : ORDEN_BASE.slice());
   est.z = zDeOrden(est.orden);
 
@@ -1032,7 +947,6 @@ export function estadoRetorno(ms, inicio, poses, opciones = {}) {
 
   const e = EASE_OUT(clamp01(tiempo / OTROS_DURACION));
   const ev = EASE_OUT(clamp01(tiempo / 260));
-  const resto = 1 - ev;
   for (const p of PIEZAS) {
     const from = inicio.piezas[p];
     const h = objetivo.piezas[p];
@@ -1041,21 +955,21 @@ export function estadoRetorno(ms, inicio, poses, opciones = {}) {
     q.y = lerp(from.y, h.y, e);
     q.s = lerp(from.s, h.s, e);
     q.r = lerp(from.r, h.r, e);
-    q.o = clamp01(from.o + (1 - from.o) * e);
-    q.casa = clamp01(from.casa + (h.casa - from.casa) * ev);
-    q.suelta = clamp01(from.suelta * resto);
-    q.nueva = clamp01(from.nueva * resto);
-    q.sombra = clamp01(from.sombra * resto);
-    q.sombraEscala = from.sombraEscala + (1 - from.sombraEscala) * ev;
-    q.tenue = clamp01(from.tenue * resto);
-    q.sx = from.sx * resto;
-    q.sy = from.sy * resto;
-    q.ss = 1 + (from.ss - 1) * resto;
-    q.sr = from.sr * resto;
-    q.nx = from.nx * resto;
-    q.ny = from.ny * resto;
-    q.ns = 1 + (from.ns - 1) * resto;
-    q.nr = from.nr * resto;
+    q.o = clamp01(lerp(from.o, 1, e));
+    q.casa = clamp01(lerp(from.casa, h.casa, ev));
+    q.suelta = clamp01(lerp(from.suelta, h.suelta, ev));
+    q.nueva = clamp01(lerp(from.nueva, h.nueva, ev));
+    q.sombra = clamp01(lerp(from.sombra, h.sombra, ev));
+    q.sombraEscala = lerp(from.sombraEscala, h.sombraEscala, ev);
+    q.tenue = clamp01(lerp(from.tenue, h.tenue, ev));
+    q.sx = lerp(from.sx, h.sx, ev);
+    q.sy = lerp(from.sy, h.sy, ev);
+    q.ss = lerp(from.ss, h.ss, ev);
+    q.sr = lerp(from.sr, h.sr, ev);
+    q.nx = lerp(from.nx, h.nx, ev);
+    q.ny = lerp(from.ny, h.ny, ev);
+    q.ns = lerp(from.ns, h.ns, ev);
+    q.nr = lerp(from.nr, h.nr, ev);
   }
 
   const kSal = EASE_OUT(clamp01(tiempo / SALIDA_DURACION));
@@ -1070,25 +984,40 @@ export function estadoRetorno(ms, inicio, poses, opciones = {}) {
   return est;
 }
 
-// «Ver de nuevo»: funde el arte en reposo a vacío antes de que arranque la
-// entrada (el estado vacío coincide con t = 0 del ciclo: nada visible).
-export function estadoReinicio(ms, poses, opciones = {}) {
+// Compás desde el que sigue la pasada al reanudar tras elegir una capa:
+// antes del contacto de la foto nueva → descanso; desde el contacto → mensaje;
+// si el mensaje ya se mostró → reposo final (y se oculta el botón).
+export function reanudarEn(fotoNueva, tiempoBase) {
+  if (!fotoNueva) return { beat: TIEMPOS.armado, fin: false };
+  if (Number(tiempoBase) < TIEMPOS.mensaje) return { beat: TIEMPOS.mensaje, fin: false };
+  return { beat: DURACION_CICLO, fin: true };
+}
+
+// Fundido previo al arranque de la pasada (espera de imágenes / vuelta de
+// movimiento reducido): del arte completo en reposo al vacío de t = 0.
+export function estadoArranque(ms, poses, opciones = {}) {
   const tiempo = Math.max(0, Number(ms) || 0);
   const est = estadoReposo(poses, opciones);
-  est.fase = 'reinicio';
+  est.fase = 'arranque';
   est.reposo = false;
-  if (tiempo >= DURACION_REINICIO) {
+  if (tiempo >= DURACION_ARRANQUE) {
     est.original = 0;
     est.comp = 0;
     est.planos.estructura.o = 0;
     est.planos.contenido.o = 0;
+    est.capas.estructura = { o: 0, guia: 0 };
+    est.capas.contenido = { o: 0, guia: 0 };
+    est.capas.diseno = { o: 0, guia: 0 };
     return est;
   }
-  est.original = 1 - EASE_OUT(clamp01(tiempo / 160));
-  est.comp = 1 - EASE_OUT(clamp01(tiempo / 320));
   const apaga = 1 - EASE_OUT(clamp01(tiempo / 320));
+  est.original = 1 - EASE_OUT(clamp01(tiempo / 160));
+  est.comp = apaga;
   est.planos.estructura.o = apaga;
   est.planos.contenido.o = apaga;
+  est.capas.estructura = { o: apaga, guia: apaga };
+  est.capas.contenido = { o: apaga, guia: apaga };
+  est.capas.diseno = { o: apaga, guia: apaga };
   return est;
 }
 
@@ -1116,8 +1045,15 @@ export function esEstadoQuieto(estado, poses, opciones = {}) {
     const q = estado.piezas[p];
     const h = poses && poses.home && poses.home[p] ? poses.home[p] : { x: 0, y: 0, s: 1, r: 0 };
     if (!cerca(q.x, h.x) || !cerca(q.y, h.y) || !cerca(q.s, h.s) || !cerca(q.r, h.r)) return false;
-    if (!cerca(q.o, 1) || !cerca(q.casa, 1) || !cerca(q.suelta, 0) || !cerca(q.nueva, 0)
-      || !cerca(q.sombra, 0) || !cerca(q.tenue, 0) || !cerca(q.sombraEscala, 1)) return false;
+    if (p === 'foto') {
+      const vieja = cerca(q.casa, 1) && cerca(q.nueva, 0);
+      const nueva = cerca(q.casa, 0) && cerca(q.nueva, 1);
+      if (!vieja && !nueva) return false;
+    } else if (!cerca(q.casa, 1) || !cerca(q.nueva, 0)) {
+      return false;
+    }
+    if (!cerca(q.o, 1) || !cerca(q.suelta, 0) || !cerca(q.sombra, 0)
+      || !cerca(q.tenue, 0) || !cerca(q.sombraEscala, 1)) return false;
     if (!cerca(q.sx, 0) || !cerca(q.sy, 0) || !cerca(q.ss, 1) || !cerca(q.sr, 0)
       || !cerca(q.nx, 0) || !cerca(q.ny, 0) || !cerca(q.ns, 1) || !cerca(q.nr, 0)) return false;
   }
@@ -1286,21 +1222,25 @@ function iniciar() {
     return resultado;
   }
 
-  // Centro de la tarjeta menos centro del botón, en cqw del lienzo. Se mide una
+  // Centro de la tarjeta menos centro de la tarjeta Lago levantada, en cqw. Se mide una
   // vez por layout con offsetLeft/Top (ignoran los transform inline) y se
   // recalcula solo si cambia el marco o la propia tarjeta (p. ej. al cargar la
   // tipografía). Nunca dentro del bucle de animación.
   function medirTarjeta() {
-    if (!msgEl || !piezasEl.boton || !escenario) return false;
+    if (!msgEl || !piezasEl['tarjeta-lago'] || !escenario) return false;
     const ancho = escenario.clientWidth;
     if (!ancho) return false;
     const u = ancho / 100;
+    const lago = piezasEl['tarjeta-lago'];
+    if (!lago) return false;
     const cx = msgEl.offsetLeft + msgEl.offsetWidth / 2;
     const cy = msgEl.offsetTop + msgEl.offsetHeight / 2;
+    // La tarjeta de mensaje sale de la tarjeta Lago mientras está levantada
+    // LEVANTAR cqw (3.8 % del lienzo) por encima de su caja.
     const bx = (piezasWrap ? piezasWrap.offsetLeft : 0)
-      + piezasEl.boton.offsetLeft + piezasEl.boton.offsetWidth / 2;
+      + lago.offsetLeft + lago.offsetWidth / 2;
     const by = (piezasWrap ? piezasWrap.offsetTop : 0)
-      + piezasEl.boton.offsetTop + piezasEl.boton.offsetHeight / 2;
+      + lago.offsetTop + lago.offsetHeight / 2 - LEVANTAR * u;
     const dx = redondear((bx - cx) / u, 3);
     const dy = redondear((by - cy) / u, 3);
     if (Math.abs(dx - tarjetaDelta.x) < 0.005 && Math.abs(dy - tarjetaDelta.y) < 0.005) return false;
@@ -1338,7 +1278,8 @@ function iniciar() {
     pausado: false,
     seleccion: null,
     retorno: null,
-    reinicio: null,
+    arranque: null,
+    terminado: false,
     capaActual: null,
     capaReducida: null,
     oculto: 'IntersectionObserver' in window ? !visibleAhora() : false,
@@ -1445,7 +1386,12 @@ function iniciar() {
       const plano = CAPA_A_PLANO[capa];
       const btn = botonesCapa[capa];
       const guia = guiasCapa[capa];
-      if (btn) fijar(btn, 'z', estado.pila && estado.capa === capa ? '2' : '1');
+      const uiCapa = estado.capas && estado.capas[capa] ? estado.capas[capa] : { o: 1, guia: 1 };
+      const crece = clamp01(uiCapa.guia);
+      if (btn) {
+        fijar(btn, 'opacity', opacidadCss(uiCapa.o));
+        fijar(btn, 'z', estado.pila && estado.capa === capa ? '2' : '1');
+      }
       if (btn && estado.pila && !esMovil) {
         const s = estado.planos[plano];
         fijar(btn, 'transform', `translateY(${cqwCss(s.y * 0.9)})`);
@@ -1454,11 +1400,11 @@ function iniciar() {
           const largo = 77.6667 - gb;
           const esquinaX = 40.1667 + 0.9 * s.x + (gb - 40.1667) * s.s;
           const ratio = Math.max(0, (77.6667 - esquinaX) / largo);
-          fijar(guia, 'transform', `scaleX(${redondear(ratio, 4)})`);
+          fijar(guia, 'transform', `scaleX(${redondear(ratio * crece, 4)})`);
         }
       } else {
         if (btn) fijar(btn, 'transform', 'translateY(0cqw)');
-        if (guia) fijar(guia, 'transform', 'scaleX(1)');
+        if (guia) fijar(guia, 'transform', `scaleX(${redondear(crece, 4)})`);
       }
     }
   }
@@ -1472,9 +1418,10 @@ function iniciar() {
 
   function estadoBoton() {
     if (app.modo === 'reducido') return { oculto: true };
-    if (app.modo === 'fin') return { texto: 'Ver de nuevo', icono: 'reiniciar' };
+    if (app.modo === 'fin') return { oculto: true };
+    if (app.terminado) return { oculto: true }; // después del reposo final no hay «Reanudar»
     if (app.modo === 'capas' || app.modo === 'retorno') return { texto: 'Reanudar', icono: 'reanudar' };
-    if ((app.modo === 'auto' || app.modo === 'reinicio') && app.pausado) return { texto: 'Reanudar', icono: 'reanudar' };
+    if ((app.modo === 'auto' || app.modo === 'arranque') && app.pausado) return { texto: 'Reanudar', icono: 'reanudar' };
     return { texto: 'Pausar', icono: 'pausar' };
   }
 
@@ -1485,8 +1432,8 @@ function iniciar() {
         return app.capaReducida ? estadoObjetivoCapa(poses, app.capaReducida, o) : estadoReposo(poses, o);
       case 'cargando':
         return estadoReposo(poses, o);
-      case 'reinicio':
-        return estadoReinicio(app.reinicio ? app.reinicio.ms : 0, poses, o);
+      case 'arranque':
+        return estadoArranque(app.arranque ? app.arranque.ms : 0, poses, o);
       case 'capas': {
         const s = app.seleccion;
         if (!s) return estadoReposo(poses, o);
@@ -1502,6 +1449,7 @@ function iniciar() {
   }
 
   const ui = { quieto: null, botonTexto: null, botonIcono: null, botonOculto: null };
+  let timerPausa = 0;
 
   function actualizarUI() {
     const capaSel = capaSeleccionada();
@@ -1511,13 +1459,27 @@ function iniciar() {
       const pressed = String(capa === capaSel);
       if (btn.getAttribute('aria-pressed') !== pressed) btn.setAttribute('aria-pressed', pressed);
     }
+    if (controles) controles.hidden = app.modo === 'reducido';
     if (botonPausa) {
       const b = estadoBoton();
       const oculto = Boolean(b.oculto);
       if (ui.botonOculto !== oculto) {
         ui.botonOculto = oculto;
-        botonPausa.hidden = oculto;
-        if (controles) controles.hidden = oculto;
+        window.clearTimeout(timerPausa);
+        if (oculto) {
+          // Se desvanece y recién después se oculta; el espacio de la fila se
+          // conserva (min-block-size en CSS). Si tenía el foco, pasa a Diseño visual.
+          if (document.activeElement === botonPausa && botonesCapa.diseno) {
+            botonesCapa.diseno.focus({ preventScroll: true });
+          }
+          botonPausa.style.opacity = '0';
+          timerPausa = window.setTimeout(() => {
+            if (ui.botonOculto) botonPausa.hidden = true;
+          }, 170);
+        } else {
+          botonPausa.hidden = false;
+          botonPausa.style.opacity = '';
+        }
       }
       if (!oculto) {
         if (ui.botonTexto !== b.texto && textoPausa) {
@@ -1535,7 +1497,7 @@ function iniciar() {
   function esQuieto(estado) {
     if (app.modo === 'fin') return true;
     if (app.modo === 'capas' && app.seleccion && app.seleccion.reposo) return true;
-    if (app.modo === 'auto' && app.pausado) return esEstadoQuieto(estado, poses, opciones());
+    if ((app.modo === 'auto' || app.modo === 'arranque') && app.pausado) return esEstadoQuieto(estado, poses, opciones());
     return false;
   }
 
@@ -1556,7 +1518,7 @@ function iniciar() {
 
   function debeCorrer() {
     if (app.modo === 'reducido' || app.modo === 'fin' || app.modo === 'cargando') return false;
-    if ((app.modo === 'auto' || app.modo === 'reinicio') && app.pausado) return false;
+    if ((app.modo === 'auto' || app.modo === 'arranque') && app.pausado) return false;
     if (app.modo === 'capas' && app.seleccion && app.seleccion.reposo) return false;
     if (app.oculto || document.hidden) return false;
     return true;
@@ -1597,26 +1559,35 @@ function iniciar() {
     }
     const dt = ultimoTs === null ? 0 : limitarDelta(ts - ultimoTs);
     ultimoTs = ts;
-    if (app.modo === 'reinicio' && app.reinicio) {
-      app.reinicio.ms = Math.min(DURACION_REINICIO, app.reinicio.ms + dt);
-      if (app.reinicio.ms >= DURACION_REINICIO) {
+    if (app.modo === 'arranque' && app.arranque) {
+      app.arranque.ms = Math.min(DURACION_ARRANQUE, app.arranque.ms + dt);
+      if (app.arranque.ms >= DURACION_ARRANQUE) {
         app.modo = 'auto';
         app.tiempo = 0;
-        app.reinicio = null;
+        app.arranque = null;
       }
     } else if (app.modo === 'auto') {
       app.tiempo = Math.min(DURACION_CICLO, app.tiempo + dt);
-      if (app.tiempo >= DURACION_CICLO) app.modo = 'fin';
+      if (app.tiempo >= DURACION_CICLO) {
+        app.modo = 'fin';
+        app.terminado = true;
+      }
     } else if (app.modo === 'capas' && app.seleccion) {
       app.seleccion.ms = Math.min(app.seleccion.duracion, app.seleccion.ms + dt);
       if (app.seleccion.ms >= app.seleccion.duracion) app.seleccion.reposo = true;
     } else if (app.modo === 'retorno' && app.retorno) {
       app.retorno.ms = Math.min(DURACION_RETORNO, app.retorno.ms + dt);
       if (app.retorno.ms >= DURACION_RETORNO) {
-        const beat = app.retorno.beat;
+        const r = app.retorno;
         app.retorno = null;
-        app.modo = 'auto';
-        app.tiempo = beat;
+        if (r.fin) {
+          app.modo = 'fin';
+          app.tiempo = DURACION_CICLO;
+          app.terminado = true;
+        } else {
+          app.modo = 'auto';
+          app.tiempo = r.beat;
+        }
       }
     }
     render();
@@ -1662,7 +1633,7 @@ function iniciar() {
     const actual = estadoActual();
     const o = opciones();
     const duracion = duracionCapa(actual, poses, destino, o);
-    if (app.modo !== 'capas' && app.modo !== 'retorno') app.tiempoBase = app.tiempo;
+    if (app.modo !== 'capas' && app.modo !== 'retorno') app.tiempoBase = app.modo === 'fin' ? DURACION_CICLO : app.tiempo;
     app.capaActual = destino;
     app.pausado = false;
     app.retorno = null;
@@ -1682,26 +1653,30 @@ function iniciar() {
   }
 
   function reanudarCiclo() {
+    if (app.terminado) return; // tras el reposo final no hay «Reanudar»
     const actual = estadoActual();
-    const beat = app.tiempoBase >= TIEMPOS.ronda2 ? TIEMPOS.ronda2 - CRUCE : TIEMPOS.armado;
+    const paso = reanudarEn(actual.fotoNueva === true, app.tiempoBase);
     app.modo = 'retorno';
     app.seleccion = null;
     app.capaActual = null;
-    app.retorno = { inicio: actual, ms: 0, beat };
+    app.retorno = { inicio: actual, ms: 0, beat: paso.beat, fin: paso.fin };
     app.pausado = false;
     render();
     sincronizarReloj();
   }
 
-  function reiniciarCiclo() {
-    app.modo = 'reinicio';
-    app.reinicio = { ms: 0 };
+  // Arranque de la pasada única (después de esperar las imágenes o al volver
+  // de movimiento reducido): funde el arte en reposo y sigue con la entrada.
+  function iniciarArranque() {
+    app.modo = 'arranque';
+    app.arranque = { ms: 0 };
     app.tiempo = 0;
     app.tiempoBase = 0;
     app.pausado = false;
     app.seleccion = null;
     app.retorno = null;
     app.capaActual = null;
+    app.terminado = false;
     render();
     sincronizarReloj();
   }
@@ -1714,16 +1689,12 @@ function iniciar() {
 
   if (botonPausa) {
     botonPausa.addEventListener('click', () => {
-      if (app.modo === 'reducido') return;
-      if (app.modo === 'fin') {
-        reiniciarCiclo();
-        return;
-      }
+      if (app.modo === 'reducido' || app.modo === 'fin') return;
       if (app.modo === 'capas' || app.modo === 'retorno') {
         reanudarCiclo();
         return;
       }
-      if (app.modo === 'auto' || app.modo === 'reinicio') {
+      if (app.modo === 'auto' || app.modo === 'arranque') {
         app.pausado = !app.pausado;
         render();
         sincronizarReloj();
@@ -1798,7 +1769,14 @@ function iniciar() {
         };
       } else if (app.modo === 'capas' && app.seleccion) {
         const destino = app.seleccion.destino;
-        app.seleccion = { inicio: estadoObjetivoCapa(poses, destino, opciones()), destino, ms: 0, duracion: 0, reposo: true };
+        const fotoNueva = capturado ? capturado.fotoNueva === true : false;
+        app.seleccion = {
+          inicio: estadoObjetivoCapa(poses, destino, { ...opciones(), fotoNueva }),
+          destino,
+          ms: 0,
+          duracion: 0,
+          reposo: true,
+        };
       }
       render();
     });
@@ -1826,14 +1804,14 @@ function iniciar() {
       app.pausado = false;
       app.seleccion = null;
       app.retorno = null;
-      app.reinicio = null;
+      app.arranque = null;
       render();
       return;
     }
     if (app.modo === 'reducido') {
       app.capaReducida = null;
       app.capaActual = null;
-      reiniciarCiclo();
+      iniciarArranque();
     }
   }
 
@@ -1863,9 +1841,16 @@ function iniciar() {
     };
     render();
   } else if (Number.isFinite(tiempoPedido)) {
-    app.modo = 'auto';
     app.tiempo = Math.min(Math.max(tiempoPedido, 0), DURACION_CICLO);
-    app.pausado = true;
+    if (app.tiempo >= DURACION_CICLO) {
+      app.modo = 'fin';
+      app.tiempo = DURACION_CICLO;
+      app.terminado = true;
+      app.pausado = false;
+    } else {
+      app.modo = 'auto';
+      app.pausado = true;
+    }
     render();
   } else {
     app.modo = 'cargando';
@@ -1876,7 +1861,7 @@ function iniciar() {
         aplicarReduccion();
         return;
       }
-      reiniciarCiclo();
+      iniciarArranque();
     });
   }
 

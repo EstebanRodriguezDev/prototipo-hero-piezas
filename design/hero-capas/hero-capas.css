@@ -686,6 +686,8 @@
   display: flex;
   justify-content: flex-start;
   inline-size: 100%;
+  /* El botón de pausa se oculta al terminar la pasada; su espacio se conserva. */
+  min-block-size: 44px;
   margin-block-start: 2.6667cqw;
 }
 
@@ -710,6 +712,7 @@
   line-height: 1.2;
   white-space: nowrap;
   cursor: pointer;
+  transition: opacity var(--rw-motion-duration-fast) var(--rw-motion-ease-out);
 }
 
 .hero-capas-prototipo .hero-capas-pausa::before,
@@ -725,8 +728,7 @@
 .hero-capas-prototipo .hero-capas-pausa__icono g { display: none; }
 
 .hero-capas-prototipo .hero-capas-pausa[data-estado="pausar"] g[data-icono="pausar"],
-.hero-capas-prototipo .hero-capas-pausa[data-estado="reanudar"] g[data-icono="reanudar"],
-.hero-capas-prototipo .hero-capas-pausa[data-estado="reiniciar"] g[data-icono="reiniciar"] { display: inline; }
+.hero-capas-prototipo .hero-capas-pausa[data-estado="reanudar"] g[data-icono="reanudar"] { display: inline; }
 
 /* Sección espaciadora para probar la pausa fuera de pantalla. */
 .hero-capas-prototipo .hero-capas-espaciador {
@@ -785,6 +787,7 @@
 
   .hero-capas-prototipo .hero-capas-controles {
     inline-size: min(100%, 330px);
+    min-block-size: 44px;
     margin-inline: auto;
     margin-block-start: 1rem;
   }
