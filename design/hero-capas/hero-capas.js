@@ -89,8 +89,12 @@ export const TIEMPOS = {
   cambio: 5420, // 3020 + 2400 (descanso)
   cambioDur: 4060, // incluye el cruce de 180 ms al volver a la composición
   mensaje: 9480, // 5420 + 4060
-  mensajeDur: 6560, // botón → tarjetas en recorrido → mensaje (3.6 s) → Lago reasienta
-  finCiclo: 16040, // 9480 + 6560: reposo final con la foto nueva
+  mensajeDur: 7210, // botón → tarjetas con más aire → mensaje (3.6 s) → Lago reasienta
+  retornoFoto: 16690, // 9480 + 7210: arranca el respiro tras Lago asentada
+  respiroFoto: 500, // respiro antes de la vuelta de la foto original
+  vueltaFoto: 17190, // retornoFoto + 500: empieza la vuelta de la foto
+  vueltaFotoDur: 1044, // nueva sale / original aterriza / placa se hunde
+  finCiclo: 18234, // retornoFoto + 1544 (500 + 1044): reposo final con la foto original
 };
 export const DURACION_CICLO = TIEMPOS.finCiclo;
 
@@ -109,23 +113,24 @@ const CAMBIO = {
 };
 
 // Sub-tiempos del mensaje (relativos al inicio de `mensaje`).
-// Botón (0) → Montaña (200), Lago (650), Bosque (1100) suben y se asientan
-// una por una (paso 450: cada una arranca cuando la anterior empieza a bajar)
-// → Lago vuelve a subir (1550, ya asentada desde 1450; arriba para siempre a
-// los 1850) → tarjeta desde Lago (1900-2360) → sostén 3.6 s → sale (5960-6180)
-// → Lago reasienta (6180-6560).
+// Botón (0) → Montaña (200), Lago (850), Bosque (1500) suben y se asientan
+// una por una (paso 650; pausa arriba 220: arrancan a bajar a +520)
+// → Lago vuelve a subir (2150, ya asentada desde 1750; arriba para siempre a
+// los 2450) → tarjeta desde Lago (2550-3010) → sostén 3.6 s → sale (6610-6830)
+// → Lago reasienta (6830-7210).
 const MENSAJE = {
   pulsoFin: 180,
   tarjetasIni: 200,
-  tarjetasPaso: 450,
-  lagoSegundoIni: 1550,
-  tarjetaEntraIni: 1900,
-  tarjetaEntraFin: 2360,
-  tarjetaSaleIni: 5960,
-  tarjetaSaleFin: 6180,
-  lagoCaidaIni: 6180,
-  sueltaIni: 5960,
-  sueltaFin: 6180,
+  tarjetasPaso: 650,
+  tarjetasPausa: 220,
+  lagoSegundoIni: 2150,
+  tarjetaEntraIni: 2550,
+  tarjetaEntraFin: 3010,
+  tarjetaSaleIni: 6610,
+  tarjetaSaleFin: 6830,
+  lagoCaidaIni: 6830,
+  sueltaIni: 6610,
+  sueltaFin: 6830,
 };
 
 // Selección de capa.
@@ -181,6 +186,28 @@ function suave(u) {
   const x = clamp01(u);
   return x * x * (3 - 2 * x);
 }
+
+// Cruce de cortes de una misma pieza/foto con la regla de capas: los cortes
+// del estado de destino se suman arriba mientras los del origen siguen
+// opacos, y recién cuando el destino está completo se apaga el origen. Así la
+// cobertura se mantiene en 1 (si el origen ya la tenía) y nunca se cruzan dos
+// translucideces complementarias.
+function cruzarCortes(inferiorA, superiorA, inferiorB, superiorB, k) {
+  const t = clamp01(k);
+  if (t <= 0.55) {
+    const r = suave(clamp01(t / 0.55));
+    return [
+      Math.max(clamp01(inferiorA), clamp01(inferiorB) * r),
+      Math.max(clamp01(superiorA), clamp01(superiorB) * r),
+    ];
+  }
+  const r = suave(clamp01((t - 0.55) / 0.45));
+  const quedaA = 1 - r;
+  return [
+    Math.max(clamp01(inferiorB), clamp01(inferiorA) * quedaA),
+    Math.max(clamp01(superiorB), clamp01(superiorA) * quedaA),
+  ];
+}
 function cerca(a, b, eps = 1e-6) {
   return Math.abs(a - b) <= eps;
 }
@@ -235,8 +262,26 @@ function dipEn(d) {
 
 const CONTACTO_CAMBIO = CAMBIO.nuevaAcercaFin + MUELLE.pContacto * CAMBIO.nuevaCaidaDur;
 // Instante absoluto del contacto de la foto nueva: desde aquí la foto nueva es
-// la vigente y la original no vuelve en ningún camino.
+// la vigente hasta el contacto de vuelta de la original.
 export const T_CONTACTO_FOTO = TIEMPOS.cambio + CONTACTO_CAMBIO;
+
+// Vuelta de la foto original: mismos tramos aprobados del cambio en roles
+// invertidos (la nueva se levanta, deriva a la pose suelta y sale; la original
+// aparece, se acerca, cae con el muelle y aterriza). Relativos al inicio del
+// movimiento (después del respiro de 500 ms).
+const VUELTA = {
+  levanta: CAMBIO.levantaFin - CAMBIO.cruceFin, // 220: sube recta
+  viajeDur: CAMBIO.viajaFin - CAMBIO.levantaFin, // 420: deriva a pose suelta
+  saleDur: CAMBIO.viejaSaleFin - CAMBIO.viejaSaleIni, // 320: funde y achica al salir
+  apareceIni: CAMBIO.nuevaApareceIni - CAMBIO.cruceFin, // 260: asoma la original
+  apareceDur: 160,
+  acercaDur: CAMBIO.nuevaAcercaFin - CAMBIO.nuevaApareceIni, // 420
+  caidaDur: CAMBIO.nuevaCaidaDur, // 280 con el mismo muelle
+};
+const VUELTA_CONTACTO = VUELTA.apareceIni + VUELTA.acercaDur + MUELLE.pContacto * VUELTA.caidaDur; // 793.8646
+const VUELTA_DURACION = Math.ceil(VUELTA_CONTACTO + DIP_DUR); // 1044: incluye el hundimiento
+// Instante absoluto del contacto de la foto original en la vuelta.
+export const T_CONTACTO_VUELTA = TIEMPOS.vueltaFoto + VUELTA_CONTACTO;
 
 // ---------- Datos de los gestos (embebidos de hero-capas-recortes/trazos.json y contenido.json) ----------
 export const TRAZOS = [
@@ -495,8 +540,10 @@ function resolverGestoPlano(plano, from, tiempo) {
       s: lerp(f.s, 1, ev),
       r: lerp(f.r, 0, ev),
       o: clamp01(lerp(f.o, 1, ev)),
-      casa: clamp01(lerp(f.casa, 1, ev)),
-      suelta: clamp01(lerp(f.suelta, 0, ev)),
+      ...(() => {
+        const [casa, suelta] = cruzarCortes(f.casa, f.suelta, 1, 0, ev);
+        return { casa, suelta };
+      })(),
       sombra: clamp01(lerp(f.sombra, 0, ev)),
       sombraEscala: lerp(f.sombraEscala, 1, ev),
     };
@@ -581,8 +628,8 @@ function capasBase() {
   };
 }
 
-// `conNueva`: la foto nueva ocupa la caja (cambio desde el contacto, mensaje,
-// reposo final y selección posterior al contacto).
+// `conNueva`: la foto vigente es la nueva (desde el primer contacto hasta el
+// contacto de vuelta); en el resto manda la original.
 function armarBase(poses, opciones, conNueva) {
   const nueva = Boolean(conNueva);
   const piezas = {};
@@ -650,10 +697,11 @@ export function estadoReposo(poses, opciones = {}) {
   return est;
 }
 
-// Reposo final de la pasada: composición (placa + piezas en casa con la foto
-// nueva), los tres planos visibles, nada suelto y sin volver al original.
+// Reposo final de la pasada: composición (placa + piezas en casa) con la foto
+// original de vuelta, los tres planos visibles, nada suelto y sin volver al
+// arte original como imagen única.
 export function estadoFinal(poses, opciones = {}) {
-  const est = armarBase(poses, opciones, true);
+  const est = armarBase(poses, opciones, false);
   est.fase = 'reposo';
   est.reposo = true;
   est.pila = false;
@@ -805,8 +853,14 @@ function estadoCambio(c, poses, opciones) {
     const eLev = EASE_OUT(clamp01((c - CAMBIO.cruceFin) / 220));
     const eViaje = c <= CAMBIO.levantaFin ? 0 : EASE_IN_OUT(clamp01((c - CAMBIO.levantaFin) / 420));
     const yLev = -4.2 * eLev;
+    // La opacidad de la vieja empieza a bajar recién cuando su casa terminó de
+    // fundirse (420): durante el cruce casa/suelto la cobertura queda en 1.
+    const fadeViejaIni = CAMBIO.cruceFin + 240;
+    const eFadeVieja = c <= fadeViejaIni
+      ? 0
+      : EASE_IN_OUT(clamp01((c - fadeViejaIni) / (CAMBIO.viajaFin - fadeViejaIni)));
     q.casa = 1 - eCasa;
-    q.suelta = suave(clamp01((c - CAMBIO.cruceFin) / 120)) * (1 - 0.3 * eViaje);
+    q.suelta = suave(clamp01((c - CAMBIO.cruceFin) / 120)) * (1 - 0.3 * eFadeVieja);
     q.sx = 0 + (m2.x - 0) * eViaje;
     q.sy = yLev + (m2.y - yLev) * eViaje;
     q.ss = 1 + (m2.s - 1) * eViaje;
@@ -904,19 +958,22 @@ function estadoMensaje(m, poses, opciones) {
   est.planos.placa.y += dipEn(m);
 
   // Recorrido de tarjetas (escritorio y celular): Montaña, Lago y Bosque
-  // suben y se asientan una por una con el levante aprobado, arrancando cada
-  // una mientras la anterior empieza a bajar (paso 450 ms). Después Lago
-  // —ya asentada— vuelve a subir y se queda arriba hasta que sale el mensaje.
+  // suben y se asientan una por una con el levante de piezas aprobado, pero
+  // con más aire en este recorrido: paso 650 ms y pausa arriba 220 ms (subida
+  // 300 y muelle 380 sin cambios). La pausa general de 120 ms del levante de
+  // Diseño visual no se toca. Después Lago —ya asentada— vuelve a subir y se
+  // queda arriba hasta que sale el mensaje.
   const tarjetas = [['tarjeta-montana', 0], ['tarjeta-lago', 1], ['tarjeta-bosque', 2]];
+  const retencionTope = LEVANTAR_DUR + MENSAJE.tarjetasPausa; // 300 + 220
   for (const [p, i] of tarjetas) {
     const inicio = MENSAJE.tarjetasIni + i * MENSAJE.tarjetasPaso;
     let lev;
     if (p === 'tarjeta-lago') {
       lev = m < MENSAJE.lagoSegundoIni
-        ? curvaLevante(m, inicio, poses, p, true)
+        ? curvaLevante(m, inicio, poses, p, true, inicio + retencionTope)
         : curvaLevante(m, MENSAJE.lagoSegundoIni, poses, p, true, MENSAJE.lagoCaidaIni);
     } else {
-      lev = curvaLevante(m, inicio, poses, p, true);
+      lev = curvaLevante(m, inicio, poses, p, true, inicio + retencionTope);
     }
     asignarPieza(est.piezas[p], lev);
   }
@@ -947,6 +1004,98 @@ function estadoMensaje(m, poses, opciones) {
   return est;
 }
 
+// ---------- Vuelta de la foto original (después del mensaje) ----------
+// Tras el respiro de 500 ms: la nueva se levanta recta, deriva a la pose suelta
+// y sale (funde y achica) mientras la original aparece, se acerca, cae con el
+// mismo muelle y aterriza con el mismo hundimiento de placa. Sin chip, guía ni
+// contorno. La foto vigente pasa a original en el contacto de vuelta.
+function estadoRetornoFoto(r, poses, opciones) {
+  const d = deltaTarjeta(opciones);
+  const est = armarBase(poses, opciones, true);
+  est.fase = 'retorno-foto';
+  est.mensaje = { o: 0, x: d.x * 0.25, y: d.y * 0.25, s: 0.96 };
+  const m = r - TIEMPOS.respiroFoto;
+  if (m <= 0) return est;
+  if (m >= VUELTA_DURACION) {
+    const fin = estadoFinal(poses, opciones);
+    fin.fase = 'retorno-foto';
+    return fin;
+  }
+
+  const q = est.piezas.foto;
+  const m2 = poses.fotoSuelta || { x: 22, y: -11, s: 0.85, r: 3 };
+  const enContactoOriginal = m >= VUELTA_CONTACTO - 1e-6;
+  est.fotoNueva = !enContactoOriginal;
+
+  // Nueva foto (hace de "vieja"): se levanta recta, deriva a M2 y sale.
+  // El corte de casa (nueva, abajo) queda opaco hasta que el suelto
+  // (nuevaSuelta, arriba) está completo; recién ahí se apaga, sin hueco.
+  const eLev = EASE_OUT(clamp01(m / VUELTA.levanta));
+  const yLev = -4.2 * eLev;
+  const eRampaNueva = suave(clamp01(m / 120));
+  q.nueva = m <= 120 ? 1 : 1 - suave(clamp01((m - 120) / 120));
+  const finDeriva = VUELTA.levanta + VUELTA.viajeDur; // 640
+  if (m <= finDeriva) {
+    const eViaje = m <= VUELTA.levanta ? 0 : EASE_IN_OUT(clamp01((m - VUELTA.levanta) / VUELTA.viajeDur));
+    q.nx = m2.x * eViaje;
+    q.ny = yLev + (m2.y - yLev) * eViaje;
+    q.ns = 1 + (m2.s - 1) * eViaje;
+    q.nr = m2.r * eViaje;
+    q.nuevaSuelta = eRampaNueva;
+    q.sombraNueva = eRampaNueva;
+    q.sombraNuevaEscala = 1;
+  } else {
+    const u = EASE_OUT(clamp01((m - finDeriva) / VUELTA.saleDur));
+    q.nuevaSuelta = 1 - u;
+    q.sombraNueva = 1 - u;
+    q.sombraNuevaEscala = 1;
+    q.nx = m2.x + 2 * u;
+    q.ny = m2.y - 2 * u;
+    q.ns = m2.s * (1 - 0.08 * u);
+    q.nr = m2.r + 1.5 * u;
+  }
+
+  // Original (hace de "nueva"): aparece con su corte suelto, se acerca,
+  // cae con el muelle y cruza a su corte de casa en el contacto.
+  const relOrig = m - VUELTA.apareceIni;
+  if (relOrig <= 0) {
+    q.casa = 0; q.suelta = 0; q.sombra = 0; q.sombraEscala = 1;
+    q.sx = 0; q.sy = -9; q.ss = 1; q.sr = 0;
+  } else {
+    const eAparece = EASE_OUT(clamp01(relOrig / VUELTA.apareceDur));
+    if (relOrig < VUELTA.acercaDur) {
+      const e = EASE_OUT(relOrig / VUELTA.acercaDur);
+      q.sx = 0; q.sy = -9 + (-HOVER_LIFT + 9) * e; q.ss = 1; q.sr = 0;
+      q.casa = 0; q.suelta = eAparece;
+      q.sombra = eAparece; q.sombraEscala = 1;
+    } else if (relOrig < VUELTA.acercaDur + VUELTA.caidaDur) {
+      const relC = relOrig - VUELTA.acercaDur;
+      const pd = relC / VUELTA.caidaDur;
+      const contactoLocal = MUELLE.pContacto * VUELTA.caidaDur;
+      q.sx = 0; q.sy = caidaY(HOVER_LIFT, pd); q.ss = 1; q.sr = 0;
+      if (relC < contactoLocal) {
+        const cae = clamp01(relC / contactoLocal);
+        q.casa = 0; q.suelta = eAparece;
+        q.sombra = eAparece * (1 - suave(cae));
+        q.sombraEscala = 1 - 0.12 * suave(cae);
+      } else {
+        q.casa = suave(clamp01((relC - contactoLocal) / 80));
+        q.suelta = relC >= contactoLocal + 80
+          ? 1 - suave(clamp01((relC - contactoLocal - 80) / 80))
+          : 1;
+        q.sombra = 0;
+        q.sombraEscala = 1;
+      }
+    } else {
+      q.sx = 0; q.sy = 0; q.ss = 1; q.sr = 0;
+      q.casa = 1; q.suelta = 0; q.sombra = 0; q.sombraEscala = 1;
+    }
+  }
+
+  est.planos.placa.y += dipEn(m - VUELTA_CONTACTO);
+  return est;
+}
+
 // ---------- Estado puro en el tiempo t (ms) de la pasada única ----------
 
 export function estadoEn(t, poses, opciones = {}) {
@@ -956,7 +1105,8 @@ export function estadoEn(t, poses, opciones = {}) {
   if (tiempo < TIEMPOS.armado) return estadoEntrada(tiempo, poses, opciones);
   if (tiempo < TIEMPOS.cambio) return estadoArmado(tiempo - TIEMPOS.armado, poses, opciones);
   if (tiempo < TIEMPOS.mensaje) return estadoCambio(tiempo - TIEMPOS.cambio, poses, opciones);
-  return estadoMensaje(tiempo - TIEMPOS.mensaje, poses, opciones);
+  if (tiempo < TIEMPOS.retornoFoto) return estadoMensaje(tiempo - TIEMPOS.mensaje, poses, opciones);
+  return estadoRetornoFoto(tiempo - TIEMPOS.retornoFoto, poses, opciones);
 }
 
 // ---------- Pila de capas (misma cuenta que stackPose de view.js) ----------
@@ -1352,10 +1502,9 @@ export function estadoCapa(ms, inicio, poses, destino, opciones = {}) {
       q.s = h.s + (from.s - h.s) * corr;
       q.r = h.r + (from.r - h.r) * corr;
       q.o = clamp01(1 + (from.o - 1) * corr);
-      q.casa = clamp01(lev.casa + (from.casa - h.casa) * corr);
-      q.suelta = clamp01(lev.suelta + (from.suelta - h.suelta) * corr);
-      q.nueva = clamp01(lev.nueva + (from.nueva - h.nueva) * corr);
-      q.nuevaSuelta = clamp01(lev.nuevaSuelta + (from.nuevaSuelta - h.nuevaSuelta) * corr);
+      const kCruce = 1 - clamp01(corr);
+      [q.casa, q.suelta] = cruzarCortes(from.casa, from.suelta, lev.casa, lev.suelta, kCruce);
+      [q.nueva, q.nuevaSuelta] = cruzarCortes(from.nueva, from.nuevaSuelta, lev.nueva, lev.nuevaSuelta, kCruce);
       q.sombra = clamp01(lev.sombra + (from.sombra - h.sombra) * corr);
       q.sombraNueva = clamp01(lev.sombraNueva + (from.sombraNueva - h.sombraNueva) * corr);
       q.sombraEscala = lev.sombraEscala + (from.sombraEscala - h.sombraEscala) * corr;
@@ -1377,10 +1526,8 @@ export function estadoCapa(ms, inicio, poses, destino, opciones = {}) {
       q.s = lerp(from.s, h.s, e);
       q.r = lerp(from.r, h.r, e);
       q.o = clamp01(lerp(from.o, 1, e));
-      q.casa = clamp01(lerp(from.casa, h.casa, ev));
-      q.suelta = clamp01(lerp(from.suelta, h.suelta, ev));
-      q.nueva = clamp01(lerp(from.nueva, h.nueva, ev));
-      q.nuevaSuelta = clamp01(lerp(from.nuevaSuelta, h.nuevaSuelta, ev));
+      [q.casa, q.suelta] = cruzarCortes(from.casa, from.suelta, h.casa, h.suelta, ev);
+      [q.nueva, q.nuevaSuelta] = cruzarCortes(from.nueva, from.nuevaSuelta, h.nueva, h.nuevaSuelta, ev);
       q.sombra = clamp01(lerp(from.sombra, h.sombra, ev));
       q.sombraNueva = clamp01(lerp(from.sombraNueva, h.sombraNueva, ev));
       q.sombraEscala = lerp(from.sombraEscala, h.sombraEscala, ev);
@@ -1480,10 +1627,8 @@ export function estadoRetorno(ms, inicio, poses, opciones = {}) {
     q.s = lerp(from.s, h.s, e);
     q.r = lerp(from.r, h.r, e);
     q.o = clamp01(lerp(from.o, 1, e));
-    q.casa = clamp01(lerp(from.casa, h.casa, ev));
-    q.suelta = clamp01(lerp(from.suelta, h.suelta, ev));
-    q.nueva = clamp01(lerp(from.nueva, h.nueva, ev));
-    q.nuevaSuelta = clamp01(lerp(from.nuevaSuelta, h.nuevaSuelta, ev));
+    [q.casa, q.suelta] = cruzarCortes(from.casa, from.suelta, h.casa, h.suelta, ev);
+    [q.nueva, q.nuevaSuelta] = cruzarCortes(from.nueva, from.nuevaSuelta, h.nueva, h.nuevaSuelta, ev);
     q.sombra = clamp01(lerp(from.sombra, h.sombra, ev));
     q.sombraNueva = clamp01(lerp(from.sombraNueva, h.sombraNueva, ev));
     q.sombraEscala = lerp(from.sombraEscala, h.sombraEscala, ev);
@@ -1524,8 +1669,10 @@ export function estadoRetorno(ms, inicio, poses, opciones = {}) {
           s: lerp(f.s, 1, evG),
           r: lerp(f.r, 0, evG),
           o: clamp01(lerp(f.o, 1, evG)),
-          casa: clamp01(lerp(f.casa, 1, evG)),
-          suelta: clamp01(lerp(f.suelta, 0, evG)),
+          ...(() => {
+            const [casa, suelta] = cruzarCortes(f.casa, f.suelta, 1, 0, evG);
+            return { casa, suelta };
+          })(),
           sombra: clamp01(lerp(f.sombra, 0, evG)),
           sombraEscala: lerp(f.sombraEscala, 1, evG),
         };
@@ -1552,12 +1699,19 @@ export function estadoRetorno(ms, inicio, poses, opciones = {}) {
 }
 
 // Compás desde el que sigue la pasada al reanudar tras elegir una capa:
-// antes del contacto de la foto nueva → descanso; desde el contacto → mensaje;
-// si el mensaje ya se mostró → reposo final (y se oculta el botón).
+// - foto vigente original y mensaje aún no mostrado → descanso (antes del cambio;
+//   el cambio de foto volverá a producir la nueva y el mensaje);
+// - foto vigente nueva y mensaje aún no mostrado → mensaje;
+// - mensaje mostrado y original todavía no devuelta → secuencia de vuelta;
+// - original devuelta → reposo final (sin botón).
 export function reanudarEn(fotoNueva, tiempoBase) {
-  if (!fotoNueva) return { beat: TIEMPOS.armado, fin: false };
-  if (Number(tiempoBase) < TIEMPOS.mensaje) return { beat: TIEMPOS.mensaje, fin: false };
-  return { beat: DURACION_CICLO, fin: true };
+  const tiempo = Number(tiempoBase) || 0;
+  if (!fotoNueva) {
+    if (tiempo < TIEMPOS.mensaje) return { beat: TIEMPOS.armado, fin: false };
+    return { beat: DURACION_CICLO, fin: true };
+  }
+  if (tiempo < TIEMPOS.mensaje) return { beat: TIEMPOS.mensaje, fin: false };
+  return { beat: TIEMPOS.retornoFoto, fin: false };
 }
 
 // Opacidad efectiva de cada plano: solo la placa (y las piezas, que llevan su
@@ -1598,6 +1752,33 @@ export function esEstadoQuieto(estado, poses, opciones = {}) {
   }
   if (!cerca(estado.quad, 0) || !cerca(estado.chip.o, 0) || !cerca(estado.mensaje.o, 0)) return false;
   return true;
+}
+
+// Transformación de un corte de pieza (cqw / escala / grados), pura para poder
+// probarla sin DOM. Los cortes de casa y suelto de una misma foto/pieza
+// comparten siempre exactamente esta transformación mientras ambos estén
+// visibles: el corte de casa viaja con el suelto durante el cruce y no queda
+// una copia quieta en la caja.
+export function transformCorte(corte, valores = {}) {
+  const v = valores || {};
+  const num = (x, porDefecto) => (Number.isFinite(x) ? x : porDefecto);
+  if (corte === 'casa' || corte === 'suelta') {
+    return {
+      x: num(v.sx, 0),
+      y: num(v.sy, 0),
+      s: num(v.ss, 1),
+      r: num(v.sr, 0),
+    };
+  }
+  if (corte === 'nueva' || corte === 'nuevaSuelta') {
+    return {
+      x: num(v.nx, 0),
+      y: num(v.ny, 0),
+      s: num(v.ns, 1),
+      r: num(v.nr, 0),
+    };
+  }
+  return { x: 0, y: 0, s: 1, r: 0 };
 }
 
 // ==========================================================================
@@ -1655,6 +1836,11 @@ function opacidadCss(v) {
 
 function cqwCss(v) {
   return `${redondear(v, 4)}cqw`;
+}
+
+function cssTransformCorte(corte, v) {
+  const t = transformCorte(corte, v);
+  return `translate(${cqwCss(t.x)}, ${cqwCss(t.y)}) scale(${redondear(t.s, 4)}) rotate(${redondear(t.r, 4)}deg)`;
 }
 
 function leerMascara(img) {
@@ -2043,7 +2229,9 @@ function iniciar() {
       fijar(pe.el, 'transform', `translate(${cqwCss(q.x)}, ${cqwCss(q.y)}) scale(${redondear(q.s, 4)}) rotate(${redondear(q.r, 4)}deg)`);
       fijar(pe.el, 'opacity', opacidadCss(q.o));
       fijar(pe.casa, 'opacity', opacidadCss(q.casa));
+      fijar(pe.casa, 'transform', cssTransformCorte('casa', q));
       fijar(pe.suelta, 'opacity', opacidadCss(q.suelta));
+      fijar(pe.suelta, 'transform', cssTransformCorte('suelta', q));
       fijar(pe.sombra, 'opacity', opacidadCss(q.sombra * SOMBRA_ALFA));
       fijar(pe.sombra, 'transform', `translate(0cqw, ${cqwCss(SOMBRA_DY)}) scale(${redondear(q.sombraEscala, 4)})`);
     }
@@ -2073,21 +2261,28 @@ function iniciar() {
       const e = imgs[p];
       fijar(el, 'transform', `translate(${cqwCss(v.x)}, ${cqwCss(v.y)}) scale(${redondear(v.s, 4)}) rotate(${redondear(v.r, 4)}deg)`);
       fijar(el, 'opacity', opacidadCss(v.o * estado.comp));
-      if (e.casa) fijar(e.casa, 'opacity', opacidadCss(v.casa));
+      // Los cortes de casa y suelto de la misma foto/pieza usan la misma
+      // transformación (transformCorte): viajan juntos durante el cruce y no
+      // queda ninguna copia quieta en la caja.
+      if (e.casa) {
+        fijar(e.casa, 'opacity', opacidadCss(v.casa));
+        fijar(e.casa, 'transform', cssTransformCorte('casa', v));
+      }
       if (e.suelta) {
         fijar(e.suelta, 'opacity', opacidadCss(v.suelta));
-        fijar(e.suelta, 'transform', `translate(${cqwCss(v.sx)}, ${cqwCss(v.sy)}) scale(${redondear(v.ss, 4)}) rotate(${redondear(v.sr, 4)}deg)`);
+        fijar(e.suelta, 'transform', cssTransformCorte('suelta', v));
       }
       if (e.nueva) {
         fijar(e.nueva, 'opacity', opacidadCss(v.nueva));
-        fijar(e.nueva, 'transform', `translate(${cqwCss(v.nx)}, ${cqwCss(v.ny)}) scale(${redondear(v.ns, 4)}) rotate(${redondear(v.nr, 4)}deg)`);
+        fijar(e.nueva, 'transform', cssTransformCorte('nueva', v));
       }
       if (e.nuevaSuelta) {
         fijar(e.nuevaSuelta, 'opacity', opacidadCss(v.nuevaSuelta));
-        fijar(e.nuevaSuelta, 'transform', `translate(${cqwCss(v.nx)}, ${cqwCss(v.ny)}) scale(${redondear(v.ns, 4)}) rotate(${redondear(v.nr, 4)}deg)`);
+        fijar(e.nuevaSuelta, 'transform', cssTransformCorte('nuevaSuelta', v));
       }
-      // Sombras: siempre debajo de todos los cortes (DOM + z-index). La vieja
-      // sigue a la foto vieja (sx/sy/ss/sr) y la nueva a la foto nueva (nx/ny/ns/nr).
+      // Sombras: siempre debajo de todos los cortes (DOM + z-index). La de la
+      // original sigue su corte suelto (sx/sy/ss/sr) y la de la nueva el suyo
+      // (nx/ny/ns/nr).
       if (e.sombra) {
         fijar(e.sombra, 'opacity', opacidadCss(v.sombra * SOMBRA_ALFA));
         fijar(e.sombra, 'transform', `translate(${cqwCss(v.sx)}, ${cqwCss(v.sy + SOMBRA_DY)}) scale(${redondear(v.ss * v.sombraEscala, 4)}) rotate(${redondear(v.sr, 4)}deg)`);
