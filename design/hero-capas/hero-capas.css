@@ -1247,3 +1247,27 @@ html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas-controles[hidd
   .hero-capas-prototipo .hero-capas[data-pose="scattered"] .hero-capas-pieza--tarjeta-lago,
   .hero-capas-prototipo .hero-capas[data-pose="scattered"] .hero-capas-pieza--tarjeta-bosque { --x: 0; --y: 40; --s: 0.75; --r: 0; }
 }
+
+/* ==========================================================================
+   Hero grande — sólo prototipo aislado (body.hero-capas-prototipo).
+   Estos tamaños deben moverse a assets/css/sections.css al integrar el
+   prototipo al sitio; no tocar momentos.html ni el CSS del sitio.
+   ========================================================================== */
+.hero-capas-prototipo .rw-hero h1 {
+  font-size: clamp(2.25rem, 11.5vw, 3.5rem);
+}
+
+@media (min-width: 64rem) {
+  .hero-capas-prototipo .rw-hero h1 {
+    font-size: clamp(3.5rem, 0.5rem + 4.7vw, 4.5rem);
+  }
+
+  .hero-capas-prototipo .rw-hero__audience {
+    font-size: 1rem;
+  }
+
+  .hero-capas-prototipo .rw-hero__intro {
+    font-size: clamp(1.125rem, 0.75rem + 0.6vw, 1.25rem);
+    max-inline-size: 34rem;
+  }
+}
