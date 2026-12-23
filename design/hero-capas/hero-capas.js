@@ -75,6 +75,20 @@ export const VUELO_MOVIL = {
   'tarjeta-bosque': { demora: 500, acerca: 360, caida: 260 },
 };
 
+// Perfil móvil: vuelos de piezas +30 %, con curvas suaves (se calculan acá
+// para no tocar las constantes de escritorio).
+const ESCALA_VUELO_MOVIL = 1.3;
+function escalarVuelo(cfg) {
+  if (!cfg) return null;
+  return {
+    demora: Math.round(cfg.demora * ESCALA_VUELO_MOVIL),
+    acerca: Math.round(cfg.acerca * ESCALA_VUELO_MOVIL),
+    caida: Math.round(cfg.caida * ESCALA_VUELO_MOVIL),
+  };
+}
+const VUELO_MOVIL_PERFIL = Object.fromEntries(Object.entries(VUELO).map(([p, cfg]) => [p, escalarVuelo(cfg)]));
+const VUELO_CELULAR_MOVIL_PERFIL = Object.fromEntries(Object.entries(VUELO_MOVIL).map(([p, cfg]) => [p, escalarVuelo(cfg)]));
+
 // Pila de capas: mismos valores que view.js (rw-blocks/hero).
 export const SLOT_STEP = 14;
 export const EXTRACTION_X = 25;
@@ -92,14 +106,34 @@ export const TIEMPOS = {
   cambio: 5420, // 3020 + 2400 (descanso)
   cambioDur: 4060, // incluye el cruce de 180 ms al volver a la composición
   mensaje: 9480, // 5420 + 4060
-  mensajeDur: 7210, // botón → tarjetas con más aire → mensaje (3.6 s) → Lago reasienta
-  retornoFoto: 16690, // 9480 + 7210: arranca el respiro tras Lago asentada
+  mensajeDur: 5910, // botón → Montaña y Lago (Lago queda arriba) → mensaje (3.6 s) → Lago reasienta
+  retornoFoto: 15390, // 9480 + 5910: arranca el respiro tras Lago asentada
   respiroFoto: 500, // respiro antes de la vuelta de la foto original
-  vueltaFoto: 17190, // retornoFoto + 500: empieza la vuelta de la foto
+  vueltaFoto: 15890, // retornoFoto + 500: empieza la vuelta de la foto
   vueltaFotoDur: 1044, // nueva sale / original aterriza / placa se hunde
-  finCiclo: 18234, // retornoFoto + 1544 (500 + 1044): reposo final con la foto original
+  finCiclo: 16934, // retornoFoto + 1544 (500 + 1044): reposo final con la foto original
 };
 export const DURACION_CICLO = TIEMPOS.finCiclo;
+
+// Perfil móvil (container marco < 560): movimientos más largos y suaves, tomando
+// tiempo de las esperas; el total queda dentro de ±5 % del escritorio.
+export const TIEMPOS_MOVIL = {
+  armado: 3380,
+  retencion: 1500,
+  cambio: 4880,
+  cambioDur: 4180,
+  mensaje: 9060,
+  mensajeDur: 6352,
+  retornoFoto: 15412,
+  respiroFoto: 500,
+  vueltaFoto: 15912,
+  vueltaFotoDur: 1690,
+  finCiclo: 17602,
+};
+export const DURACION_CICLO_MOVIL = TIEMPOS_MOVIL.finCiclo;
+export function tiemposDe(opciones = {}) {
+  return opciones && opciones.movil ? TIEMPOS_MOVIL : TIEMPOS;
+}
 
 // Sub-tiempos del cambio de foto (relativos al inicio de `cambio`).
 const CAMBIO = {
@@ -116,24 +150,21 @@ const CAMBIO = {
 };
 
 // Sub-tiempos del mensaje (relativos al inicio de `mensaje`).
-// Botón (0) → Montaña (200), Lago (850), Bosque (1500) suben y se asientan
-// una por una (paso 650; pausa arriba 220: arrancan a bajar a +520)
-// → Lago vuelve a subir (2150, ya asentada desde 1750; arriba para siempre a
-// los 2450) → tarjeta desde Lago (2550-3010) → sostén 3.6 s → sale (6610-6830)
-// → Lago reasienta (6830-7210).
+// Botón (0) → Montaña (200, sube 300, pausa 220, cae 380) y Lago (850) sube
+// y se queda arriba (arriba a 1150) → tarjeta desde Lago (1250-1710) → sostén
+// 3.6 s → sale (5310-5530) → Lago reasienta (5530-5910). Bosque no se mueve.
 const MENSAJE = {
   pulsoFin: 180,
   tarjetasIni: 200,
   tarjetasPaso: 650,
   tarjetasPausa: 220,
-  lagoSegundoIni: 2150,
-  tarjetaEntraIni: 2550,
-  tarjetaEntraFin: 3010,
-  tarjetaSaleIni: 6610,
-  tarjetaSaleFin: 6830,
-  lagoCaidaIni: 6830,
-  sueltaIni: 6610,
-  sueltaFin: 6830,
+  tarjetaEntraIni: 1250,
+  tarjetaEntraFin: 1710,
+  tarjetaSaleIni: 5310,
+  tarjetaSaleFin: 5530,
+  lagoCaidaIni: 5530,
+  sueltaIni: 5310,
+  sueltaFin: 5530,
 };
 
 // Selección de capa.
@@ -218,6 +249,38 @@ function cerca(a, b, eps = 1e-6) {
 export function limitarDelta(delta) {
   if (!Number.isFinite(delta) || delta <= 0) return 0;
   return Math.min(delta, DELTA_MAXIMO);
+}
+
+// Reloj suave: si un cuadro llega tarde no se salta todo el retraso de una vez;
+// se avanza hasta PASO_RELOJ_MAX en ese cuadro y el resto se recupera en los
+// siguientes a lo sumo +25 % de velocidad, manteniendo la duración real.
+export const RELOJ_SUAVE = { pasoMax: 32, recuperacion: 0.25 };
+export function pasoRelojSuave(dtCrudo, atraso = 0, opciones = {}) {
+  const pasoMax = Number.isFinite(opciones.pasoMax) ? opciones.pasoMax : RELOJ_SUAVE.pasoMax;
+  const recuperacion = Number.isFinite(opciones.recuperacion) ? opciones.recuperacion : RELOJ_SUAVE.recuperacion;
+  const dt = Math.max(0, Number(dtCrudo) || 0);
+  let deuda = Math.max(0, Number(atraso) || 0);
+  if (dt === 0) return { paso: 0, atraso: deuda };
+  let paso = dt;
+  let extra = 0;
+  if (dt > pasoMax) {
+    paso = pasoMax;
+    deuda += dt - pasoMax;
+  } else if (deuda > 0) {
+    extra = Math.min(deuda, paso * recuperacion);
+    deuda -= extra;
+  }
+  return { paso: paso + extra, atraso: deuda };
+}
+
+// Modo de promoción will-change en móvil: 'auto' durante la pasada, 'seleccion'
+// durante una selección/retorno en movimiento, '' en reposo.
+export function promocionMovil(modo, seleccionReposo, esMovil) {
+  if (!esMovil) return '';
+  if (modo === 'auto') return 'auto';
+  if (modo === 'capas' && !seleccionReposo) return 'seleccion';
+  if (modo === 'retorno') return 'seleccion';
+  return '';
 }
 
 // ---------- Layout móvil (container marco < 560px, sin tocar escritorio) ----------
@@ -449,6 +512,55 @@ function dipEn(d) {
   if (d < 70) return DIP * EASE_OUT(d / 70);
   return DIP * (1 - EASE_OUT((d - 70) / 180));
 }
+// Hundimiento móvil suave: entrada y salida con velocidad cero.
+function dipEnMovil(d) {
+  if (d <= 0 || d >= DIP_DUR) return 0;
+  if (d < 70) return DIP * suave(d / 70);
+  return DIP * (1 - suave((d - 70) / 180));
+}
+function dipDe(d, movil) {
+  return movil ? dipEnMovil(d) : dipEn(d);
+}
+function stackDuracionDe(opciones) {
+  return opciones && opciones.movil ? STACK_DURACION_MOVIL : STACK_DURACION;
+}
+function easeTransicion(movil) {
+  return movil ? suave : EASE_OUT;
+}
+
+// ---------- Curvas suaves móviles ----------
+function hermiteCubic(t, T, y0, y1, v0, v1) {
+  const u = clamp01(t / T);
+  const u2 = u * u;
+  const u3 = u2 * u;
+  return (2 * u3 - 3 * u2 + 1) * y0 + (u3 - 2 * u2 + u) * T * v0
+    + (-2 * u3 + 3 * u2) * y1 + (u3 - u2) * T * v1;
+}
+
+// Caída móvil suave: tramo de caída + rebote amortiguado, ambos con velocidad
+// continua en el contacto y velocidad final cero. El rebote máximo es 5 % del
+// levante (menos de la mitad del rebote del muelle de escritorio, 12,6 %).
+export const CAIDA_MOVIL = { fraccionCaida: 320 / 420, factorRebote: 0.05 };
+export const CAIDA_PIEZA_MOVIL = { fraccionCaida: 0.45, factorRebote: 0.05 };
+export function contactoCaidaMovil(duracion, fraccion = CAIDA_MOVIL.fraccionCaida) {
+  return duracion * fraccion;
+}
+export function caidaMovilY(lift, duracion, t, vInicial = 0, perfil = CAIDA_MOVIL) {
+  if (duracion <= 0) return 0;
+  const Tf = contactoCaidaMovil(duracion, perfil.fraccionCaida);
+  const Tr = Math.max(1e-6, duracion - Tf);
+  const rMax = lift * perfil.factorRebote;
+  const vContacto = (rMax * 27) / (4 * Tr);
+  if (t <= 0) return -lift;
+  if (t < Tf) return hermiteCubic(t, Tf, -lift, 0, vInicial, vContacto);
+  if (t < duracion) {
+    const u = (t - Tf) / Tr;
+    return vContacto * Tr * u * (1 - u) * (1 - u);
+  }
+  return 0;
+}
+// Velocidad de llegada al punto de hover para la foto que entra (cqw/ms).
+const VELOCIDAD_HOVER_FOTO_MOVIL = 0.006;
 
 const CONTACTO_CAMBIO = CAMBIO.nuevaAcercaFin + MUELLE.pContacto * CAMBIO.nuevaCaidaDur;
 // Instante absoluto del contacto de la foto nueva: desde aquí la foto nueva es
@@ -472,6 +584,71 @@ const VUELTA_CONTACTO = VUELTA.apareceIni + VUELTA.acercaDur + MUELLE.pContacto 
 const VUELTA_DURACION = Math.ceil(VUELTA_CONTACTO + DIP_DUR); // 1044: incluye el hundimiento
 // Instante absoluto del contacto de la foto original en la vuelta.
 export const T_CONTACTO_VUELTA = TIEMPOS.vueltaFoto + VUELTA_CONTACTO;
+
+// ---------- Perfil móvil: foto, mensaje y piezas ----------
+const LEVANTAR_DUR_MOVIL = 390; // 300 * 1.3
+const LEVANTAR_CAIDA_MOVIL = 494; // 380 * 1.3
+const STACK_DURACION_MOVIL = 1150; // 900 -> ~1150 en móvil
+
+const CAMBIO_MOVIL = {
+  levanta: 380,
+  viajaIni: 380,
+  viajaDur: 700,
+  saleIni: 1080, // fin de la deriva
+  saleDur: 450,
+  apareceIni: 420,
+  apareceDur: 320,
+  acercaDur: 700,
+  caidaDur: 420,
+  cruceInicio: 160,
+  cruceCorte: 100,
+  chipFade: 320,
+  chipHold: 2100,
+};
+CAMBIO_MOVIL.contacto = CAMBIO_MOVIL.apareceIni + CAMBIO_MOVIL.acercaDur + contactoCaidaMovil(CAMBIO_MOVIL.caidaDur); // 1440
+CAMBIO_MOVIL.total = CAMBIO_MOVIL.contacto + CAMBIO_MOVIL.chipFade + CAMBIO_MOVIL.chipHold + CAMBIO_MOVIL.chipFade; // 4180
+const RETORNO_FOTO_MOVIL = {
+  respiro: TIEMPOS_MOVIL.respiroFoto,
+  levanta: 380,
+  viajaIni: 380,
+  viajaDur: 700,
+  saleIni: 1080,
+  saleDur: 450,
+  apareceIni: 420,
+  apareceDur: 320,
+  acercaDur: 700,
+  caidaDur: 420,
+  cruceInicio: 160,
+  cruceCorte: 100,
+};
+RETORNO_FOTO_MOVIL.contacto = RETORNO_FOTO_MOVIL.apareceIni + RETORNO_FOTO_MOVIL.acercaDur + contactoCaidaMovil(RETORNO_FOTO_MOVIL.caidaDur); // 1440
+RETORNO_FOTO_MOVIL.finMovimiento = Math.max(
+  RETORNO_FOTO_MOVIL.contacto + RETORNO_FOTO_MOVIL.cruceCorte * 2,
+  RETORNO_FOTO_MOVIL.contacto + DIP_DUR,
+  RETORNO_FOTO_MOVIL.apareceIni + RETORNO_FOTO_MOVIL.acercaDur + RETORNO_FOTO_MOVIL.caidaDur,
+); // 1690 (fin del hundimiento)
+RETORNO_FOTO_MOVIL.total = RETORNO_FOTO_MOVIL.respiro + RETORNO_FOTO_MOVIL.finMovimiento; // 2190
+
+const MENSAJE_MOVIL = {
+  pulsoFin: 180,
+  tarjetasIni: 200,
+  tarjetasPaso: 650,
+  tarjetasPausa: 220,
+  tarjetaEntraIni: 850 + LEVANTAR_DUR_MOVIL + 100, // 1340: 100 ms tras Lago arriba (1240)
+  tarjetaEntraDur: Math.round(460 * 1.35), // 621
+  tarjetaOpFade: Math.round(260 * 1.35), // 351
+  tarjetaSaleDur: Math.round(220 * 1.35), // 297
+};
+MENSAJE_MOVIL.tarjetaEntraFin = MENSAJE_MOVIL.tarjetaEntraIni + MENSAJE_MOVIL.tarjetaEntraDur; // 1961
+MENSAJE_MOVIL.tarjetaSaleIni = MENSAJE_MOVIL.tarjetaEntraFin + 3600; // 5561
+MENSAJE_MOVIL.tarjetaSaleFin = MENSAJE_MOVIL.tarjetaSaleIni + MENSAJE_MOVIL.tarjetaSaleDur; // 5858
+MENSAJE_MOVIL.lagoCaidaIni = MENSAJE_MOVIL.tarjetaSaleFin;
+MENSAJE_MOVIL.sueltaIni = MENSAJE_MOVIL.tarjetaSaleIni;
+MENSAJE_MOVIL.sueltaFin = MENSAJE_MOVIL.tarjetaSaleFin;
+MENSAJE_MOVIL.total = MENSAJE_MOVIL.lagoCaidaIni + LEVANTAR_CAIDA_MOVIL; // 6352
+
+export const T_CONTACTO_FOTO_MOVIL = TIEMPOS_MOVIL.cambio + CAMBIO_MOVIL.contacto;
+export const T_CONTACTO_VUELTA_MOVIL = TIEMPOS_MOVIL.vueltaFoto + RETORNO_FOTO_MOVIL.contacto;
 
 // ---------- Datos de los gestos (embebidos de hero-capas-recortes/trazos.json y contenido.json) ----------
 export const TRAZOS = [
@@ -555,10 +732,45 @@ export const GES_CONTENIDO = {
   },
 };
 
-// Retracción/crecimiento de las guías del riel de nombres mientras los planos
-// pasan al frente (o vuelven en reanudar): se recogen en 160 ms y crecen en
-// los últimos 250 ms del movimiento de la pila, con la curva de la entrada.
+// Gestos móviles: las partes propias +20 % respecto de escritorio.
+const ESCALA_GESTO_MOVIL = 1.2;
+const GES_EST_GRUPOS_MOVIL = Object.fromEntries(
+  Object.entries(GES_EST_GRUPOS).map(([k, v]) => [k, Math.round(v * ESCALA_GESTO_MOVIL)]),
+);
+const GES_EST_VEL_MOVIL = GES_EST_VEL / ESCALA_GESTO_MOVIL;
+const GES_EST_MIN_MOVIL = GES_EST_MIN * ESCALA_GESTO_MOVIL;
+function construirTrazosMovil() {
+  const cursor = {};
+  return TRAZOS.map((z) => {
+    const inicio = Object.prototype.hasOwnProperty.call(cursor, z.grupo) ? cursor[z.grupo] : GES_EST_GRUPOS_MOVIL[z.grupo];
+    const dur = Math.max(GES_EST_MIN_MOVIL, z.largo / GES_EST_VEL_MOVIL);
+    cursor[z.grupo] = inicio + dur;
+    return { id: z.id, grupo: z.grupo, largo: z.largo, inicio, fin: inicio + dur, d: z.d };
+  });
+}
+export const GES_ESTRUCTURA_MOVIL = {
+  dur: Math.round(GES_ESTRUCTURA.dur * ESCALA_GESTO_MOVIL), // 2160
+  fundido: GES_ESTRUCTURA.fundido.map((v) => Math.round(v * ESCALA_GESTO_MOVIL)), // 1968..2160
+  grupos: GES_EST_GRUPOS_MOVIL,
+  velocidad: GES_EST_VEL_MOVIL,
+  duracionMin: GES_EST_MIN_MOVIL,
+  trazos: construirTrazosMovil(),
+};
+function escalarPar(p) { return [Math.round(p[0] * ESCALA_GESTO_MOVIL), Math.round(p[1] * ESCALA_GESTO_MOVIL)]; }
+export const GES_CONTENIDO_MOVIL = {
+  dur: Math.round(GES_CONTENIDO.dur * ESCALA_GESTO_MOVIL), // 2400
+  fundido: GES_CONTENIDO.fundido.map((v) => Math.round(v * ESCALA_GESTO_MOVIL)), // 2208..2400
+  acerca: Math.round(GES_CONTENIDO.acerca * ESCALA_GESTO_MOVIL), // 504
+  caida: Math.round(GES_CONTENIDO.caida * ESCALA_GESTO_MOVIL), // 384
+  altoInicial: GES_CONTENIDO.altoInicial,
+  inicioPieza: Object.fromEntries(Object.entries(GES_CONTENIDO.inicioPieza).map(([k, v]) => [k, Math.round(v * ESCALA_GESTO_MOVIL)])),
+  inicioPiezaMovil: Object.fromEntries(Object.entries(GES_CONTENIDO.inicioPiezaMovil).map(([k, v]) => [k, Math.round(v * ESCALA_GESTO_MOVIL)])),
+  escritura: Object.fromEntries(Object.entries(GES_CONTENIDO.escritura).map(([k, v]) => [k, escalarPar(v)])),
+};
+
+// Retracción/crecimiento de las guías del riel de nombres en móvil.
 export const GUIA_RIEL = { retraccion: 160, crecimiento: 250 };
+export const GUIA_RIEL_MOVIL = { retraccion: 220, crecimiento: 300 };
 
 const PREP_GESTO = 260;
 const GES_ALIVIO = 320;
@@ -573,66 +785,80 @@ function progresoTrazo(trazo, gl) {
   return EASE_IN_OUT(clamp01((gl - trazo.inicio) / (trazo.fin - trazo.inicio)));
 }
 
-function progresoTexto(clave, gl) {
-  const [ini, fin] = GES_CONTENIDO.escritura[clave];
+function progresoTexto(clave, gl, movil = false) {
+  const cfg = movil ? GES_CONTENIDO_MOVIL : GES_CONTENIDO;
+  const [ini, fin] = cfg.escritura[clave];
   if (gl <= ini) return 0;
   if (gl >= fin) return 1;
-  return EASE_IN_OUT(clamp01((gl - ini) / (fin - ini)));
+  return (movil ? suave : EASE_IN_OUT)(clamp01((gl - ini) / (fin - ini)));
 }
 
 function piezaContenidoGesto(clave, gl, movil) {
-  const ini = (movil ? GES_CONTENIDO.inicioPiezaMovil : GES_CONTENIDO.inicioPieza)[clave] || 0;
+  const cfg = movil ? GES_CONTENIDO_MOVIL : GES_CONTENIDO;
+  const ini = (movil ? cfg.inicioPiezaMovil : cfg.inicioPieza)[clave] || 0;
   const rel = gl - ini;
-  const alto = GES_CONTENIDO.altoInicial;
+  const alto = cfg.altoInicial;
   if (rel <= 0) {
     return { x: 0, y: alto, s: 1, r: 0, o: 0, casa: 0, suelta: 1, sombra: 1, sombraEscala: 1 };
   }
-  const acerca = GES_CONTENIDO.acerca;
-  const caida = GES_CONTENIDO.caida;
-  const contacto = MUELLE.pContacto * caida;
+  const acerca = cfg.acerca;
+  const caida = cfg.caida;
+  const perfilCaida = movil ? CAIDA_PIEZA_MOVIL : null;
+  const contacto = movil
+    ? contactoCaidaMovil(caida, CAIDA_PIEZA_MOVIL.fraccionCaida)
+    : MUELLE.pContacto * caida;
+  const cruce = movil ? 96 : 80;
   if (rel < acerca) {
-    const e = EASE_OUT(rel / acerca);
+    const e = movil ? suave(rel / acerca) : EASE_OUT(rel / acerca);
     return {
       x: 0, y: alto + (-HOVER_LIFT - alto) * e, s: 1, r: 0,
-      o: EASE_OUT(clamp01(rel / 160)), casa: 0, suelta: 1, sombra: 1, sombraEscala: 1,
+      o: (movil ? suave : EASE_OUT)(clamp01(rel / (movil ? 192 : 160))),
+      casa: 0, suelta: 1, sombra: 1, sombraEscala: 1,
     };
   }
   if (rel < acerca + caida) {
     const relC = rel - acerca;
     const pd = relC / caida;
-    const cae = clamp01(pd / MUELLE.pContacto);
+    const cae = clamp01(relC / contacto);
+    const yCaida = movil
+      ? caidaMovilY(HOVER_LIFT, caida, relC, 0, perfilCaida)
+      : caidaY(HOVER_LIFT, pd);
     if (relC < contacto) {
       return {
-        x: 0, y: caidaY(HOVER_LIFT, pd), s: 1, r: 0, o: 1,
+        x: 0, y: yCaida, s: 1, r: 0, o: 1,
         casa: 0, suelta: 1, sombra: 1 - suave(cae), sombraEscala: 1 - 0.12 * suave(cae),
       };
     }
     return {
-      x: 0, y: caidaY(HOVER_LIFT, pd), s: 1, r: 0, o: 1,
-      casa: suave(clamp01((relC - contacto) / 80)),
-      suelta: relC >= contacto + 80 ? 1 - suave(clamp01((relC - contacto - 80) / 80)) : 1,
+      x: 0, y: yCaida, s: 1, r: 0, o: 1,
+      casa: suave(clamp01((relC - contacto) / cruce)),
+      suelta: relC >= contacto + cruce ? 1 - suave(clamp01((relC - contacto - cruce) / cruce)) : 1,
       sombra: 0,
-      sombraEscala: 0.88,
+      sombraEscala: movil ? 1 : 0.88,
     };
   }
   return { x: 0, y: 0, s: 1, r: 0, o: 1, casa: 1, suelta: 0, sombra: 0, sombraEscala: 1 };
 }
 
-function curvaEstructura(gl) {
+function curvaEstructura(gl, movil = false) {
+  const cfg = movil ? GES_ESTRUCTURA_MOVIL : GES_ESTRUCTURA;
   const progreso = {};
-  for (const tr of GES_ESTRUCTURA.trazos) progreso[tr.id] = progresoTrazo(tr, gl);
+  for (const tr of cfg.trazos) progreso[tr.id] = progresoTrazo(tr, gl);
   return { progreso };
 }
 
 function curvaContenido(gl, movil) {
+  const cfg = movil ? GES_CONTENIDO_MOVIL : GES_CONTENIDO;
   const piezas = {};
   for (const k of CONTENIDO_GEOM.piezasOrden) piezas[k] = piezaContenidoGesto(k, gl, movil);
   const textos = {};
-  for (const k of CONTENIDO_GEOM.textosOrden) textos[k] = { p: progresoTexto(k, gl) };
-  const inicioFoto = (movil ? GES_CONTENIDO.inicioPiezaMovil : GES_CONTENIDO.inicioPieza)['c-foto'] || 0;
-  const contactoFoto = inicioFoto + GES_CONTACTO_FOTO;
+  for (const k of CONTENIDO_GEOM.textosOrden) textos[k] = { p: progresoTexto(k, gl, movil) };
+  const inicioFoto = (movil ? cfg.inicioPiezaMovil : cfg.inicioPieza)['c-foto'] || 0;
+  const contactoFoto = movil
+    ? inicioFoto + cfg.acerca + contactoCaidaMovil(cfg.caida, CAIDA_PIEZA_MOVIL.fraccionCaida)
+    : inicioFoto + GES_CONTACTO_FOTO;
   let placaY = 0;
-  if (gl > contactoFoto) placaY += dipEn(gl - contactoFoto);
+  if (gl > contactoFoto) placaY += (movil ? dipEnMovil : dipEn)(gl - contactoFoto);
   return { piezas, textos, placaY };
 }
 
@@ -669,9 +895,10 @@ function gestosBase() {
 
 // Corrección por interrupción: mantiene el valor muestreado en t = 0 y lo
 // desvanece hacia la curva nueva (mismo criterio que el levante de piezas).
-function corregirEstructura(curve, from, corr) {
+function corregirEstructura(curve, from, corr, movil = false) {
+  const cfg = movil ? GES_ESTRUCTURA_MOVIL : GES_ESTRUCTURA;
   const progreso = {};
-  for (const tr of GES_ESTRUCTURA.trazos) {
+  for (const tr of cfg.trazos) {
     progreso[tr.id] = clamp01(curve.progreso[tr.id] + (from.progreso[tr.id] - 0) * corr);
   }
   return { progreso };
@@ -710,13 +937,14 @@ function corregirContenido(curve, from, corr, movil) {
 // Resolución rápida de un gesto interrumpido: los internos llegan al completo
 // en GES_RESOLVER y la capa de gesto (encima) se desvanece a opacidad 0
 // (original → 1) cuando ya coinciden los píxeles.
-function resolverGestoPlano(plano, from, tiempo) {
-  const ev = EASE_OUT(clamp01(tiempo / GES_RESOLVER));
+function resolverGestoPlano(plano, from, tiempo, movil = false) {
+  const ev = easeTransicion(movil)(clamp01(tiempo / GES_RESOLVER));
   const kOrig = suave(clamp01((tiempo - GES_FUNDIDO_INI) / GES_FUNDIDO_DUR));
   const original = from.original + (1 - from.original) * kOrig;
   if (plano === 'estructura') {
+    const cfg = movil ? GES_ESTRUCTURA_MOVIL : GES_ESTRUCTURA;
     const progreso = {};
-    for (const tr of GES_ESTRUCTURA.trazos) {
+    for (const tr of cfg.trazos) {
       progreso[tr.id] = clamp01(lerp(from.progreso[tr.id], 1, ev));
     }
     return { original, progreso };
@@ -846,7 +1074,7 @@ function actualizarNombresMovil(est, inicio, objetivo, tiempo, cambiaOrden, retr
   if (!est || !est.nombres) return;
   const from = nombresMovilesDe(inicio);
   const dest = (objetivo && objetivo.nombres) ? objetivo.nombres : nombresBaseMovil();
-  const retraccion = 150;
+  const retraccion = GUIA_RIEL_MOVIL.retraccion; // 220 ms en móvil
   const inicioMovil = retrasoPila;
   const fromOrden = from.orden.slice();
   const destOrden = dest.orden.slice();
@@ -881,10 +1109,10 @@ function actualizarNombresMovil(est, inicio, objetivo, tiempo, cambiaOrden, retr
   est.nombres.orden = destOrden;
   const inBox = suave(clamp01((tiempo - swap) / retraccion));
   const fin = Math.max(swap + 1, tFinPila);
-  const creceIni = Math.max(swap, fin - GUIA_RIEL.crecimiento);
+  const creceIni = Math.max(swap, fin - GUIA_RIEL_MOVIL.crecimiento);
   const guia = tiempo <= creceIni
     ? 0
-    : EASE_OUT(clamp01((tiempo - creceIni) / (fin - creceIni)));
+    : suave(clamp01((tiempo - creceIni) / (fin - creceIni)));
   for (const c of CAPAS) {
     est.nombres.cajas[c] = clamp01(inBox);
     est.nombres.guias[c] = clamp01(guia);
@@ -975,9 +1203,113 @@ export function estadoFinal(poses, opciones = {}) {
   return est;
 }
 
+// ---------- Entrada y vuelo de piezas (perfil móvil) ----------
+
+function estadoEntradaMovil(t, poses, opciones) {
+  const est = armarBase(poses, opciones, false);
+  est.fase = t < ENTRADA_FIN ? 'entrada' : 'piezas';
+  for (const cfg of ENTRADA) {
+    const u = (t - cfg.demora) / cfg.duracion;
+    const pl = est.planos[cfg.plano];
+    if (u <= 0) {
+      pl.x = cfg.signo * ENTRADA_X;
+      pl.y = ENTRADA_Y;
+      pl.s = 1;
+      pl.o = 0;
+    } else if (u >= 1) {
+      pl.x = 0; pl.y = 0; pl.s = 1; pl.o = 1;
+    } else {
+      const e = suave(u);
+      pl.x = cfg.signo * ENTRADA_X * (1 - e);
+      pl.y = ENTRADA_Y * (1 - e);
+      pl.s = 1;
+      pl.o = e;
+    }
+    const capa = PLANO_A_CAPA[cfg.plano];
+    if (capa) est.capas[capa] = { o: pl.o, guia: pl.o };
+  }
+
+  // En móvil los vuelos usan la config celular (+30 %) con curvas suaves.
+  const config = VUELO_CELULAR_MOVIL_PERFIL;
+  for (const p of PIEZAS) {
+    const cfg = config[p];
+    const q = est.piezas[p];
+    const h = poses.home[p];
+    if (!cfg) {
+      q.x = h.x; q.y = h.y; q.s = h.s; q.r = h.r; q.o = 1;
+      q.casa = 1; q.suelta = 0; q.sombra = 0; q.sombraEscala = 1;
+      continue;
+    }
+    const scat = poses.scattered[p] || h;
+    const inicio = PIEZAS_INICIO + cfg.demora;
+    const tHover = inicio + cfg.acerca;
+    const caida = cfg.caida;
+    const contactoLocal = contactoCaidaMovil(caida, CAIDA_PIEZA_MOVIL.fraccionCaida);
+    const contacto = tHover + contactoLocal;
+    const tFin = tHover + caida;
+    const tieneSuelta = SUELTAS.has(p);
+    q.nueva = 0; q.nx = 0; q.ny = 0; q.ns = 1; q.nr = 0;
+    q.sx = 0; q.sy = 0; q.ss = 1; q.sr = 0;
+    if (t < inicio) {
+      q.x = scat.x; q.y = scat.y; q.s = scat.s; q.r = scat.r; q.o = 0;
+      q.casa = tieneSuelta ? 0 : 1; q.suelta = tieneSuelta ? 1 : 0;
+      q.sombra = 1; q.sombraEscala = 1;
+    } else if (t < tHover) {
+      const e = suave((t - inicio) / cfg.acerca);
+      const hy = h.y - HOVER_LIFT;
+      q.x = scat.x + (h.x - scat.x) * e;
+      q.y = arcoY(scat.y, hy, e, ARCO);
+      q.s = scat.s + (h.s - scat.s) * e;
+      q.r = scat.r + (h.r - scat.r) * e;
+      q.o = suave(clamp01((t - inicio) / (180 * 1.3)));
+      q.casa = tieneSuelta ? 0 : 1; q.suelta = tieneSuelta ? 1 : 0;
+      q.sombra = 1; q.sombraEscala = 1;
+    } else {
+      q.x = h.x; q.s = h.s; q.r = h.r; q.o = 1;
+      if (t < tFin) {
+        const rel = t - tHover;
+        q.y = h.y + caidaMovilY(HOVER_LIFT, caida, rel, 0, CAIDA_PIEZA_MOVIL);
+        const cae = clamp01(rel / contactoLocal);
+        q.sombra = 1 - suave(cae);
+        q.sombraEscala = 1 - 0.12 * suave(cae);
+        if (tieneSuelta) {
+          q.suelta = 1;
+          q.casa = suave(clamp01((rel - contactoLocal) / 90));
+          if (rel >= contactoLocal + 90) {
+            q.suelta = 1 - suave(clamp01((rel - contactoLocal - 90) / 90));
+          }
+        } else {
+          q.casa = 1; q.suelta = 0;
+        }
+      } else {
+        q.y = h.y; q.sombra = 0; q.sombraEscala = 1;
+        if (tieneSuelta) { q.casa = 1; q.suelta = 0; } else { q.casa = 1; q.suelta = 0; }
+      }
+    }
+  }
+  let dip = 0;
+  for (const p of ['foto', 'boton']) {
+    const cfg = config[p];
+    if (!cfg) continue;
+    const c = PIEZAS_INICIO + cfg.demora + cfg.acerca + contactoCaidaMovil(cfg.caida, CAIDA_PIEZA_MOVIL.fraccionCaida);
+    dip = Math.max(dip, dipEnMovil(t - c));
+  }
+  est.planos.placa.y += dip;
+  if (est.nombres) {
+    est.nombres.orden = ORDEN_CAPAS_BASE.slice();
+    for (const c of CAPAS) {
+      const pl = est.planos[CAPA_A_PLANO[c]];
+      est.nombres.cajas[c] = pl.o;
+      est.nombres.guias[c] = pl.o;
+    }
+  }
+  return est;
+}
+
 // ---------- Entrada y vuelo de piezas ----------
 
 function estadoEntrada(t, poses, opciones) {
+  if (opciones && opciones.movil) return estadoEntradaMovil(t, poses, opciones);
   const movil = Boolean(opciones.movil);
   const est = armarBase(poses, opciones, false);
   est.fase = t < ENTRADA_FIN ? 'entrada' : 'piezas';
@@ -1102,9 +1434,95 @@ function estadoArmado(h, poses, opciones) {
   return est;
 }
 
+// ---------- Cambio de foto (perfil móvil) ----------
+function estadoCambioMovil(c, poses, opciones) {
+  const est = armarBase(poses, opciones, false);
+  est.fase = 'cambio';
+  const contacto = CAMBIO_MOVIL.contacto; // 1440
+  const enContacto = c >= contacto - 1e-6;
+  est.fotoNueva = enContacto;
+  est.original = 0;
+  est.comp = 1;
+  const q = est.piezas.foto;
+  const m2 = poses.fotoSuelta || { x: 22, y: -11, s: 0.85, r: 3 };
+
+  // Foto original que sale: levanta 380 (ease-in-out), deriva 700 a M2,
+  // funde 450 solapada con la que entra.
+  const cruceInicio = CAMBIO_MOVIL.cruceInicio;
+  const topOld = suave(clamp01(c / cruceInicio));
+  const casaOld = c <= cruceInicio ? 1 : 1 - suave(clamp01((c - cruceInicio) / cruceInicio));
+  const eLev = suave(clamp01(c / CAMBIO_MOVIL.levanta));
+  const yLev = -4.2 * eLev;
+  const eViaje = c <= CAMBIO_MOVIL.viajaIni
+    ? 0
+    : suave(clamp01((c - CAMBIO_MOVIL.viajaIni) / CAMBIO_MOVIL.viajaDur));
+  const uSal = c <= CAMBIO_MOVIL.saleIni
+    ? 0
+    : suave(clamp01((c - CAMBIO_MOVIL.saleIni) / CAMBIO_MOVIL.saleDur));
+  let ox = m2.x * eViaje;
+  let oy = yLev + (m2.y - yLev) * eViaje;
+  let os = 1 + (m2.s - 1) * eViaje;
+  let or = m2.r * eViaje;
+  if (c > CAMBIO_MOVIL.saleIni) {
+    ox = m2.x + 2 * uSal;
+    oy = m2.y - 2 * uSal;
+    os = m2.s * (1 - 0.08 * uSal);
+    or = m2.r + 1.5 * uSal;
+  }
+  q.casa = clamp01(casaOld);
+  q.suelta = clamp01(topOld * (1 - uSal));
+  q.sombra = q.suelta;
+  q.sombraEscala = 1;
+  q.sx = ox; q.sy = oy; q.ss = os; q.sr = or;
+  q.nueva = 0; q.nuevaSuelta = 0; q.sombraNueva = 0; q.sombraNuevaEscala = 1;
+  q.nx = 0; q.ny = -9; q.ns = 1; q.nr = 0;
+
+  // Foto nueva que entra: aparece 320, acerca 700 con velocidad continua
+  // (sin detenerse en el hover), cae 420 con rebote ≤ mitad del de escritorio
+  // y cruza a su corte de casa en el contacto.
+  const r = c - CAMBIO_MOVIL.apareceIni;
+  if (r > 0) {
+    const eAp = suave(clamp01(r / CAMBIO_MOVIL.apareceDur));
+    const contactoLocal = contactoCaidaMovil(CAMBIO_MOVIL.caidaDur, CAIDA_MOVIL.fraccionCaida);
+    let ny;
+    if (r <= CAMBIO_MOVIL.acercaDur) {
+      ny = hermiteCubic(r, CAMBIO_MOVIL.acercaDur, -9, -HOVER_LIFT, 0, VELOCIDAD_HOVER_FOTO_MOVIL);
+    } else {
+      ny = caidaMovilY(HOVER_LIFT, CAMBIO_MOVIL.caidaDur, r - CAMBIO_MOVIL.acercaDur, VELOCIDAD_HOVER_FOTO_MOVIL, CAIDA_MOVIL);
+    }
+    q.nx = 0; q.ny = ny; q.ns = 1; q.nr = 0;
+    const relC = r - (CAMBIO_MOVIL.acercaDur + contactoLocal);
+    if (relC < 0) {
+      q.nueva = 0;
+      q.nuevaSuelta = eAp;
+      const cae = clamp01((r - CAMBIO_MOVIL.acercaDur) / contactoLocal);
+      q.sombraNueva = eAp * (1 - suave(cae));
+      q.sombraNuevaEscala = 1 - 0.12 * suave(cae);
+    } else {
+      const cruce = CAMBIO_MOVIL.cruceCorte;
+      q.nueva = suave(clamp01(relC / cruce));
+      q.nuevaSuelta = relC >= cruce
+        ? 1 - suave(clamp01((relC - cruce) / cruce))
+        : 1;
+      q.sombraNueva = 0;
+      q.sombraNuevaEscala = 1;
+    }
+  }
+
+  const total = CAMBIO_MOVIL.total;
+  const eQuad = suave(clamp01((c - contacto) / CAMBIO_MOVIL.chipFade));
+  const eOut = suave(clamp01((c - (total - CAMBIO_MOVIL.chipFade)) / CAMBIO_MOVIL.chipFade));
+  est.quad = clamp01(eQuad * (1 - eOut));
+  est.chip.o = clamp01(eQuad * (1 - eOut));
+  est.chip.s = 0.94 + 0.06 * eQuad - 0.04 * eOut;
+  est.planos.placa.y += dipEnMovil(c - contacto);
+  return est;
+}
+
 // ---------- Cambio de foto ----------
 
 function estadoCambio(c, poses, opciones) {
+  if (opciones && opciones.movil) return estadoCambioMovil(c, poses, opciones);
   const est = armarBase(poses, opciones, false);
   est.fase = 'cambio';
   const enContactoFoto = c >= CONTACTO_CAMBIO - 1e-6;
@@ -1215,9 +1633,56 @@ function estadoCambio(c, poses, opciones) {
   return est;
 }
 
+// ---------- Mensaje móvil: misma cadencia, curvas más suaves ----------
+function estadoMensajeMovil(m, poses, opciones) {
+  const est = armarBase(poses, opciones, true);
+  est.fase = 'mensaje';
+  const press = suave(clamp01(m / MENSAJE_MOVIL.pulsoFin))
+    * (1 - suave(clamp01((m - MENSAJE_MOVIL.sueltaIni) / (MENSAJE_MOVIL.sueltaFin - MENSAJE_MOVIL.sueltaIni))));
+  const b = est.piezas.boton;
+  b.y += 0.5 * press;
+  b.s *= 1 - 0.04 * press;
+  b.tenue = press;
+  est.planos.placa.y += dipEnMovil(m);
+
+  const tarjetas = [['tarjeta-montana', 0], ['tarjeta-lago', 1]];
+  const retencionTope = LEVANTAR_DUR_MOVIL + MENSAJE_MOVIL.tarjetasPausa;
+  for (const [p, i] of tarjetas) {
+    const inicio = MENSAJE_MOVIL.tarjetasIni + i * MENSAJE_MOVIL.tarjetasPaso;
+    const lev = p === 'tarjeta-lago'
+      ? curvaLevante(m, inicio, poses, p, true, MENSAJE_MOVIL.lagoCaidaIni, true)
+      : curvaLevante(m, inicio, poses, p, true, inicio + retencionTope, true);
+    asignarPieza(est.piezas[p], lev);
+  }
+
+  const d = deltaTarjeta(opciones);
+  const card = est.mensaje;
+  if (m < MENSAJE_MOVIL.tarjetaEntraIni) {
+    card.o = 0; card.x = d.x; card.y = d.y; card.s = 0.9;
+  } else if (m < MENSAJE_MOVIL.tarjetaEntraFin) {
+    const e = suave((m - MENSAJE_MOVIL.tarjetaEntraIni) / MENSAJE_MOVIL.tarjetaEntraDur);
+    card.o = suave(clamp01((m - MENSAJE_MOVIL.tarjetaEntraIni) / MENSAJE_MOVIL.tarjetaOpFade));
+    card.x = d.x * (1 - e);
+    card.y = d.y * (1 - e);
+    card.s = 0.9 + 0.1 * e;
+  } else if (m < MENSAJE_MOVIL.tarjetaSaleIni) {
+    card.o = 1; card.x = 0; card.y = 0; card.s = 1;
+  } else if (m < MENSAJE_MOVIL.tarjetaSaleFin) {
+    const e = suave((m - MENSAJE_MOVIL.tarjetaSaleIni) / MENSAJE_MOVIL.tarjetaSaleDur);
+    card.o = 1 - e;
+    card.x = d.x * 0.25 * e;
+    card.y = d.y * 0.25 * e;
+    card.s = 1 - 0.04 * e;
+  } else {
+    card.o = 0; card.x = d.x * 0.25; card.y = d.y * 0.25; card.s = 0.96;
+  }
+  return est;
+}
+
 // ---------- Mensaje: «Ver destinos» → tarjetas → consulta por el Lago ----------
 
 function estadoMensaje(m, poses, opciones) {
+  if (opciones && opciones.movil) return estadoMensajeMovil(m, poses, opciones);
   const est = armarBase(poses, opciones, true);
   est.fase = 'mensaje';
 
@@ -1236,18 +1701,13 @@ function estadoMensaje(m, poses, opciones) {
   // 300 y muelle 380 sin cambios). La pausa general de 120 ms del levante de
   // Diseño visual no se toca. Después Lago —ya asentada— vuelve a subir y se
   // queda arriba hasta que sale el mensaje.
-  const tarjetas = [['tarjeta-montana', 0], ['tarjeta-lago', 1], ['tarjeta-bosque', 2]];
+  const tarjetas = [['tarjeta-montana', 0], ['tarjeta-lago', 1]];
   const retencionTope = LEVANTAR_DUR + MENSAJE.tarjetasPausa; // 300 + 220
   for (const [p, i] of tarjetas) {
     const inicio = MENSAJE.tarjetasIni + i * MENSAJE.tarjetasPaso;
-    let lev;
-    if (p === 'tarjeta-lago') {
-      lev = m < MENSAJE.lagoSegundoIni
-        ? curvaLevante(m, inicio, poses, p, true, inicio + retencionTope)
-        : curvaLevante(m, MENSAJE.lagoSegundoIni, poses, p, true, MENSAJE.lagoCaidaIni);
-    } else {
-      lev = curvaLevante(m, inicio, poses, p, true, inicio + retencionTope);
-    }
+    const lev = p === 'tarjeta-lago'
+      ? curvaLevante(m, inicio, poses, p, true, MENSAJE.lagoCaidaIni)
+      : curvaLevante(m, inicio, poses, p, true, inicio + retencionTope);
     asignarPieza(est.piezas[p], lev);
   }
 
@@ -1277,12 +1737,90 @@ function estadoMensaje(m, poses, opciones) {
   return est;
 }
 
+// ---------- Vuelta de foto original móvil ----------
+function estadoRetornoFotoMovil(r, poses, opciones) {
+  const d = deltaTarjeta(opciones);
+  const est = armarBase(poses, opciones, true);
+  est.fase = 'retorno-foto';
+  est.mensaje = { o: 0, x: d.x * 0.25, y: d.y * 0.25, s: 0.96 };
+  const m = r - RETORNO_FOTO_MOVIL.respiro;
+  if (m <= 0) return est;
+  if (m >= RETORNO_FOTO_MOVIL.finMovimiento) {
+    const fin = estadoFinal(poses, opciones);
+    fin.fase = 'retorno-foto';
+    return fin;
+  }
+  const q = est.piezas.foto;
+  const m2 = poses.fotoSuelta || { x: 22, y: -11, s: 0.85, r: 3 };
+
+  // Nueva foto que se va (mismos tramos suaves que la saliente del cambio).
+  const cruceInicio = RETORNO_FOTO_MOVIL.cruceInicio;
+  const topNueva = suave(clamp01(m / cruceInicio));
+  const casaNueva = m <= cruceInicio ? 1 : 1 - suave(clamp01((m - cruceInicio) / cruceInicio));
+  const eLev = suave(clamp01(m / RETORNO_FOTO_MOVIL.levanta));
+  const yLev = -4.2 * eLev;
+  const eViaje = m <= RETORNO_FOTO_MOVIL.viajaIni
+    ? 0
+    : suave(clamp01((m - RETORNO_FOTO_MOVIL.viajaIni) / RETORNO_FOTO_MOVIL.viajaDur));
+  const uSal = m <= RETORNO_FOTO_MOVIL.saleIni
+    ? 0
+    : suave(clamp01((m - RETORNO_FOTO_MOVIL.saleIni) / RETORNO_FOTO_MOVIL.saleDur));
+  let nx = m2.x * eViaje;
+  let ny = yLev + (m2.y - yLev) * eViaje;
+  let ns = 1 + (m2.s - 1) * eViaje;
+  let nr = m2.r * eViaje;
+  if (m > RETORNO_FOTO_MOVIL.saleIni) {
+    nx = m2.x + 2 * uSal;
+    ny = m2.y - 2 * uSal;
+    ns = m2.s * (1 - 0.08 * uSal);
+    nr = m2.r + 1.5 * uSal;
+  }
+  q.nueva = clamp01(casaNueva);
+  q.nuevaSuelta = clamp01(topNueva * (1 - uSal));
+  q.sombraNueva = q.nuevaSuelta;
+  q.sombraNuevaEscala = 1;
+  q.nx = nx; q.ny = ny; q.ns = ns; q.nr = nr;
+  q.casa = 0; q.suelta = 0; q.sombra = 0; q.sombraEscala = 1;
+  q.sx = 0; q.sy = -9; q.ss = 1; q.sr = 0;
+
+  // Original que entra (aproximación sin pausa, caída y rebote suaves).
+  const rOrig = m - RETORNO_FOTO_MOVIL.apareceIni;
+  if (rOrig > 0) {
+    const eAp = suave(clamp01(rOrig / RETORNO_FOTO_MOVIL.apareceDur));
+    const contactoLocal = contactoCaidaMovil(RETORNO_FOTO_MOVIL.caidaDur, CAIDA_MOVIL.fraccionCaida);
+    let sy;
+    if (rOrig <= RETORNO_FOTO_MOVIL.acercaDur) {
+      sy = hermiteCubic(rOrig, RETORNO_FOTO_MOVIL.acercaDur, -9, -HOVER_LIFT, 0, VELOCIDAD_HOVER_FOTO_MOVIL);
+    } else {
+      sy = caidaMovilY(HOVER_LIFT, RETORNO_FOTO_MOVIL.caidaDur, rOrig - RETORNO_FOTO_MOVIL.acercaDur, VELOCIDAD_HOVER_FOTO_MOVIL, CAIDA_MOVIL);
+    }
+    q.sx = 0; q.sy = sy; q.ss = 1; q.sr = 0;
+    const relC = rOrig - (RETORNO_FOTO_MOVIL.acercaDur + contactoLocal);
+    if (relC < 0) {
+      q.casa = 0; q.suelta = eAp;
+      const cae = clamp01((rOrig - RETORNO_FOTO_MOVIL.acercaDur) / contactoLocal);
+      q.sombra = eAp * (1 - suave(cae));
+      q.sombraEscala = 1 - 0.12 * suave(cae);
+    } else {
+      const cruce = RETORNO_FOTO_MOVIL.cruceCorte;
+      q.casa = suave(clamp01(relC / cruce));
+      q.suelta = relC >= cruce ? 1 - suave(clamp01((relC - cruce) / cruce)) : 1;
+      q.sombra = 0;
+      q.sombraEscala = 1;
+    }
+  }
+  est.fotoNueva = !(m >= RETORNO_FOTO_MOVIL.contacto - 1e-6);
+  est.planos.placa.y += dipEnMovil(m - RETORNO_FOTO_MOVIL.contacto);
+  return est;
+}
+
 // ---------- Vuelta de la foto original (después del mensaje) ----------
 // Tras el respiro de 500 ms: la nueva se levanta recta, deriva a la pose suelta
 // y sale (funde y achica) mientras la original aparece, se acerca, cae con el
 // mismo muelle y aterriza con el mismo hundimiento de placa. Sin chip, guía ni
 // contorno. La foto vigente pasa a original en el contacto de vuelta.
 function estadoRetornoFoto(r, poses, opciones) {
+  if (opciones && opciones.movil) return estadoRetornoFotoMovil(r, poses, opciones);
   const d = deltaTarjeta(opciones);
   const est = armarBase(poses, opciones, true);
   est.fase = 'retorno-foto';
@@ -1372,14 +1910,15 @@ function estadoRetornoFoto(r, poses, opciones) {
 // ---------- Estado puro en el tiempo t (ms) de la pasada única ----------
 
 export function estadoEn(t, poses, opciones = {}) {
+  const tp = tiemposDe(opciones);
   const tiempo = Number(t);
-  if (!Number.isFinite(tiempo) || tiempo >= TIEMPOS.finCiclo) return estadoFinal(poses, opciones);
+  if (!Number.isFinite(tiempo) || tiempo >= tp.finCiclo) return estadoFinal(poses, opciones);
   if (tiempo <= 0) return estadoEntrada(0, poses, opciones);
-  if (tiempo < TIEMPOS.armado) return estadoEntrada(tiempo, poses, opciones);
-  if (tiempo < TIEMPOS.cambio) return estadoArmado(tiempo - TIEMPOS.armado, poses, opciones);
-  if (tiempo < TIEMPOS.mensaje) return estadoCambio(tiempo - TIEMPOS.cambio, poses, opciones);
-  if (tiempo < TIEMPOS.retornoFoto) return estadoMensaje(tiempo - TIEMPOS.mensaje, poses, opciones);
-  return estadoRetornoFoto(tiempo - TIEMPOS.retornoFoto, poses, opciones);
+  if (tiempo < tp.armado) return estadoEntrada(tiempo, poses, opciones);
+  if (tiempo < tp.cambio) return estadoArmado(tiempo - tp.armado, poses, opciones);
+  if (tiempo < tp.mensaje) return estadoCambio(tiempo - tp.cambio, poses, opciones);
+  if (tiempo < tp.retornoFoto) return estadoMensaje(tiempo - tp.mensaje, poses, opciones);
+  return estadoRetornoFoto(tiempo - tp.retornoFoto, poses, opciones);
 }
 
 // ---------- Pila de capas (misma cuenta que stackPose de view.js) ----------
@@ -1486,7 +2025,7 @@ export function tInicioGesto(inicio, poses, destino, opciones = {}) {
   const cambiaOrden = inicio.orden.join('|') !== objetivo.orden.join('|');
   const retrasoPila = inicio.original > 0.001 ? CRUCE_PILA : 0;
   if (destino === 'diseno') return retrasoPila + (cambiaOrden ? 450 : 0);
-  if (cambiaOrden) return retrasoPila + STACK_DURACION;
+  if (cambiaOrden) return retrasoPila + stackDuracionDe(o);
   const prepBase = Math.max(PREP_GESTO, planosDesviados(inicio, objetivo) ? PLANOS_RESOLVER : 0);
   return retrasoPila + prepBase;
 }
@@ -1494,17 +2033,18 @@ export function tInicioGesto(inicio, poses, destino, opciones = {}) {
 // Duración total del gesto de una capa (desde su inicio hasta el fin del
 // movimiento; el cruce de vuelta al original está incluido en el gesto).
 export function duracionGesto(destino, opciones = {}) {
+  const movil = Boolean(opciones.movil);
   if (destino === 'diseno') {
-    const movil = Boolean(opciones.movil);
     let maxIdx = 0;
     for (const p of PIEZAS) {
       const i = indiceLevante(p, movil);
       if (i !== null && i > maxIdx) maxIdx = i;
     }
+    if (movil) return maxIdx * LEVANTAR_PASO + LEVANTAR_DUR_MOVIL + LEVANTAR_PAUSA + LEVANTAR_CAIDA_MOVIL;
     return maxIdx * LEVANTAR_PASO + LEVANTAR_DUR + LEVANTAR_PAUSA + LEVANTAR_CAIDA;
   }
-  if (destino === 'contenido') return GES_CONTENIDO.dur;
-  return GES_ESTRUCTURA.dur;
+  if (destino === 'contenido') return movil ? GES_CONTENIDO_MOVIL.dur : GES_CONTENIDO.dur;
+  return movil ? GES_ESTRUCTURA_MOVIL.dur : GES_ESTRUCTURA.dur;
 }
 
 export function duracionCapa(inicio, poses, destino, opciones = {}) {
@@ -1513,8 +2053,9 @@ export function duracionCapa(inicio, poses, destino, opciones = {}) {
   const cambiaOrden = inicio.orden.join('|') !== objetivo.orden.join('|');
   const retrasoPila = inicio.original > 0.001 ? CRUCE_PILA : 0;
   const planesMueven = planosDesviados(inicio, objetivo);
-  const finPilaAbs = cambiaOrden ? retrasoPila + STACK_DURACION : (planesMueven ? PLANOS_RESOLVER : 0);
-  const pilaFin = retrasoPila + (cambiaOrden ? STACK_DURACION : 0);
+  const stackDur = stackDuracionDe(o);
+  const finPilaAbs = cambiaOrden ? retrasoPila + stackDur : (planesMueven ? PLANOS_RESOLVER : 0);
+  const pilaFin = retrasoPila + (cambiaOrden ? stackDur : 0);
   const hayGesto = destino === 'diseno' ? true : (o.gestoDisponible !== false);
   if (!hayGesto) {
     if (!cambiaOrden && !planesMueven && igualEstadoNumerico(inicio, objetivo)) return 0;
@@ -1527,11 +2068,107 @@ export function duracionCapa(inicio, poses, destino, opciones = {}) {
   return Math.max(gestoEnd, OTROS_DURACION, SALIDA_DURACION, CRUCE_PILA, pilaFin);
 }
 
+// Levante móvil: subida 390 ms ease-in-out, pausa, caída 494 ms con rebote
+// suave y velocidad final cero. Cruces de corte por capas (cobertura 1).
+function curvaLevanteMovil(t, inicio, poses, p, fotoNueva, caidaInicio) {
+  const h = piezaHomeFoto(poses, p, fotoNueva);
+  const res = {
+    x: h.x, y: h.y, s: h.s, r: h.r, o: 1,
+    casa: h.casa, suelta: 0, nueva: h.nueva, nuevaSuelta: 0,
+    sombra: 0, sombraNueva: 0, sombraEscala: 1, sombraNuevaEscala: 1, tenue: 0,
+    sx: 0, sy: 0, ss: 1, sr: 0,
+    nx: 0, ny: 0, ns: 1, nr: 0,
+  };
+  const rel = t - inicio;
+  if (rel <= 0) return res;
+  const esFoto = p === 'foto';
+  const tieneSuelta = SUELTAS.has(p);
+  const inicioCaida = caidaInicio === undefined ? inicio + LEVANTAR_DUR_MOVIL + LEVANTAR_PAUSA : caidaInicio;
+  const cruce = 90;
+  if (rel < LEVANTAR_DUR_MOVIL) {
+    const e = suave(rel / LEVANTAR_DUR_MOVIL);
+    res.y = h.y - LEVANTAR * e;
+    res.sombra = suave(clamp01(rel / (180 * 1.3)));
+    const cruceIni = 160;
+    if (esFoto) {
+      if (fotoNueva) {
+        res.casa = 0; res.suelta = 0; res.sombra = 0;
+        res.nuevaSuelta = suave(clamp01(rel / cruceIni));
+        res.nueva = rel <= cruceIni ? 1 : 1 - suave(clamp01((rel - cruceIni) / cruceIni));
+        res.sombraNueva = suave(clamp01(rel / (180 * 1.3)));
+        res.sombraNuevaEscala = 1;
+      } else {
+        res.suelta = suave(clamp01(rel / cruceIni));
+        res.casa = rel <= cruceIni ? 1 : 1 - suave(clamp01((rel - cruceIni) / cruceIni));
+        res.nueva = 0; res.nuevaSuelta = 0;
+        res.sombraNueva = 0; res.sombraNuevaEscala = 1;
+      }
+    } else if (tieneSuelta) {
+      res.suelta = suave(clamp01(rel / cruceIni));
+      res.casa = rel <= cruceIni ? 1 : 1 - suave(clamp01((rel - cruceIni) / cruceIni));
+    } else {
+      res.casa = 1; res.suelta = 0;
+    }
+    return res;
+  }
+  if (t < inicioCaida) {
+    res.y = h.y - LEVANTAR;
+    res.sombra = 1;
+    if (esFoto) {
+      if (fotoNueva) {
+        res.casa = 0; res.suelta = 0; res.sombra = 0;
+        res.nueva = 0; res.nuevaSuelta = 1;
+        res.sombraNueva = 1; res.sombraNuevaEscala = 1;
+      } else {
+        res.casa = 0; res.suelta = 1; res.nueva = 0; res.nuevaSuelta = 0;
+        res.sombraNueva = 0; res.sombraNuevaEscala = 1;
+      }
+    } else if (tieneSuelta) {
+      res.casa = 0; res.suelta = 1;
+    } else {
+      res.casa = 1; res.suelta = 0;
+    }
+    return res;
+  }
+  const relCaida = t - inicioCaida;
+  if (relCaida < LEVANTAR_CAIDA_MOVIL) {
+    const contacto = contactoCaidaMovil(LEVANTAR_CAIDA_MOVIL, CAIDA_PIEZA_MOVIL.fraccionCaida);
+    res.y = h.y + caidaMovilY(LEVANTAR, LEVANTAR_CAIDA_MOVIL, relCaida, 0, CAIDA_PIEZA_MOVIL);
+    const cae = clamp01(relCaida / contacto);
+    res.sombra = 1 - suave(cae);
+    res.sombraEscala = 1 - 0.12 * suave(cae);
+    if (esFoto && fotoNueva) {
+      res.casa = 0; res.suelta = 0; res.sombra = 0;
+      res.nueva = relCaida < contacto ? 0 : suave(clamp01((relCaida - contacto) / cruce));
+      res.nuevaSuelta = relCaida < contacto
+        ? 1
+        : (relCaida >= contacto + cruce ? 1 - suave(clamp01((relCaida - contacto - cruce) / cruce)) : 1);
+      res.sombraNueva = 1 - suave(cae);
+      res.sombraNuevaEscala = 1 - 0.12 * suave(cae);
+      return res;
+    }
+    if (esFoto) {
+      res.nueva = 0; res.nuevaSuelta = 0; res.sombraNueva = 0; res.sombraNuevaEscala = 1;
+    }
+    if (relCaida < contacto) {
+      if (esFoto || tieneSuelta) { res.casa = 0; res.suelta = 1; } else { res.casa = 1; res.suelta = 0; }
+    } else if (esFoto || tieneSuelta) {
+      res.casa = suave(clamp01((relCaida - contacto) / cruce));
+      res.suelta = relCaida >= contacto + cruce ? 1 - suave(clamp01((relCaida - contacto - cruce) / cruce)) : 1;
+    } else {
+      res.casa = 1; res.suelta = 0;
+    }
+    return res;
+  }
+  return res;
+}
+
 // Levante y reasiento de una pieza con el movimiento aprobado:
 // levante 300 ms ease-out, pausa 120 ms y caída con muelle 380 ms. `caidaInicio`
 // permite sostener la pieza arriba (tarjeta Lago en el mensaje) antes de soltarla.
 // `fotoNueva`: la foto vigente es la nueva (se levanta y reasienta la nueva).
-function curvaLevante(t, inicio, poses, p, fotoNueva, caidaInicio) {
+function curvaLevante(t, inicio, poses, p, fotoNueva, caidaInicio, movil = false) {
+  if (movil) return curvaLevanteMovil(t, inicio, poses, p, fotoNueva, caidaInicio);
   const h = piezaHomeFoto(poses, p, fotoNueva);
   const res = {
     x: h.x, y: h.y, s: h.s, r: h.r, o: 1,
@@ -1653,9 +2290,10 @@ export function estadoCapa(ms, inicio, poses, destino, opciones = {}) {
   const tiempo = Math.max(0, Number(ms) || 0);
   if (tiempo >= duracion) return { ...objetivo, reposo: true, quieto: true };
 
+  const stackDur = stackDuracionDe(o);
   const cambiaOrden = inicio.orden.join('|') !== objetivo.orden.join('|');
   const retrasoPila = inicio.original > 0.001 ? CRUCE_PILA : 0;
-  const pPila = cambiaOrden ? clamp01((tiempo - retrasoPila) / STACK_DURACION) : 1;
+  const pPila = cambiaOrden ? clamp01((tiempo - retrasoPila) / stackDur) : 1;
   const ordenActual = cambiaOrden ? (pPila >= 0.5 ? objetivo.orden : inicio.orden) : objetivo.orden;
   const planesMueven = planosDesviados(inicio, objetivo);
 
@@ -1672,9 +2310,10 @@ export function estadoCapa(ms, inicio, poses, destino, opciones = {}) {
   const kCruce = EASE_OUT(clamp01(tiempo / CRUCE_PILA));
   est.comp = 1;
   est.original = inicio.original > 0 ? clamp01(inicio.original * (1 - kCruce)) : 0;
-  const kCapas = EASE_OUT(clamp01(tiempo / PLANOS_OP_DURACION));
+  const easeM = easeTransicion(movil);
+  const kCapas = easeM(clamp01(tiempo / PLANOS_OP_DURACION));
   const capasInicio = inicio.capas || capasBase();
-  const tFinPila = cambiaOrden ? retrasoPila + STACK_DURACION : (planesMueven ? PLANOS_RESOLVER : 0);
+  const tFinPila = cambiaOrden ? retrasoPila + stackDur : (planesMueven ? PLANOS_RESOLVER : 0);
   for (const c of CAPAS) {
     const from = capasInicio[c] || { o: 1, guia: 1 };
     let guia;
@@ -1692,7 +2331,7 @@ export function estadoCapa(ms, inicio, poses, destino, opciones = {}) {
     est.capas[c] = { o: lerp(from.o, 1, kCapas), guia: clamp01(guia) };
   }
 
-  const corr = 1 - EASE_OUT(clamp01(tiempo / LEVANTAR_ALIVIO));
+  const corr = 1 - easeM(clamp01(tiempo / LEVANTAR_ALIVIO));
   for (const plano of PLANOS) {
     const from = inicio.planos[plano];
     const target = objetivo.planos[plano];
@@ -1708,7 +2347,7 @@ export function estadoCapa(ms, inicio, poses, destino, opciones = {}) {
       q.y = enPila.y + (from.y - base0.y) * corr;
       q.s = enPila.scale + (from.s - base0.scale) * corr;
     } else {
-      const kPl = EASE_OUT(clamp01(tiempo / PLANOS_RESOLVER));
+      const kPl = easeM(clamp01(tiempo / PLANOS_RESOLVER));
       q.x = lerp(from.x, target.x, kPl);
       q.y = lerp(from.y, target.y, kPl);
       q.s = lerp(from.s, target.s, kPl);
@@ -1720,7 +2359,7 @@ export function estadoCapa(ms, inicio, poses, destino, opciones = {}) {
   const gestoAplica = destino === 'diseno' ? true : (o.gestoDisponible !== false);
   const planoDestino = CAPA_A_PLANO[destino];
   const tGestoIni = tInicioGesto(inicio, poses, destino, o);
-  const finPilaAbs = cambiaOrden ? retrasoPila + STACK_DURACION : (planesMueven ? PLANOS_RESOLVER : 0);
+  const finPilaAbs = cambiaOrden ? retrasoPila + stackDur : (planesMueven ? PLANOS_RESOLVER : 0);
   const durGesto = duracionGesto(destino, o);
   const gestoEnd = tGestoIni + durGesto;
   for (const plano of ['estructura', 'contenido']) {
@@ -1735,7 +2374,7 @@ export function estadoCapa(ms, inicio, poses, destino, opciones = {}) {
       let prepFin;
       if (cambiaOrden) {
         prepIni = retrasoPila;
-        prepFin = retrasoPila + STACK_DURACION;
+        prepFin = retrasoPila + stackDur;
       } else {
         const prepBase = Math.max(PREP_GESTO, planesMueven ? PLANOS_RESOLVER : 0);
         prepIni = retrasoPila;
@@ -1747,13 +2386,15 @@ export function estadoCapa(ms, inicio, poses, destino, opciones = {}) {
       else if (tiempo < prepFin) origOp = fromOrig * (1 - suave((tiempo - prepIni) / (prepFin - prepIni)));
       else origOp = 0;
       const gl = tiempo - prepFin;
-      const fundido = plano === 'estructura' ? GES_ESTRUCTURA.fundido : GES_CONTENIDO.fundido;
+      const fundido = plano === 'estructura'
+        ? (movil ? GES_ESTRUCTURA_MOVIL.fundido : GES_ESTRUCTURA.fundido)
+        : (movil ? GES_CONTENIDO_MOVIL.fundido : GES_CONTENIDO.fundido);
       if (gl > fundido[0]) origOp = suave(clamp01((gl - fundido[0]) / (fundido[1] - fundido[0])));
       est.gestos[plano].original = clamp01(origOp);
-      const corrG = fromOrig <= 0.001 ? (1 - EASE_OUT(clamp01(tiempo / GES_ALIVIO))) : 0;
+      const corrG = fromOrig <= 0.001 ? (1 - easeM(clamp01(tiempo / GES_ALIVIO))) : 0;
       if (plano === 'estructura') {
-        const curve = curvaEstructura(gl);
-        est.gestos.estructura.progreso = (corrG > 0 ? corregirEstructura(curve, fromG, corrG) : curve).progreso;
+        const curve = curvaEstructura(gl, movil);
+        est.gestos.estructura.progreso = (corrG > 0 ? corregirEstructura(curve, fromG, corrG, movil) : curve).progreso;
       } else {
         const curve = curvaContenido(gl, movil);
         const internos = corrG > 0 ? corregirContenido(curve, fromG, corrG, movil) : curve;
@@ -1764,7 +2405,7 @@ export function estadoCapa(ms, inicio, poses, destino, opciones = {}) {
     } else {
       // No elegido, o elegido sin gesto disponible (imágenes aún no listas):
       // se resuelve rápido al completo y vuelve la imagen original.
-      est.gestos[plano] = resolverGestoPlano(plano, fromG, tiempo);
+      est.gestos[plano] = resolverGestoPlano(plano, fromG, tiempo, movil);
     }
   }
   // ---- Piezas globales (foto, tarjetas, botón, textos de Diseño visual) ----
@@ -1776,7 +2417,7 @@ export function estadoCapa(ms, inicio, poses, destino, opciones = {}) {
     const idx = indiceLevante(p, movil);
     const levanta = destino === 'diseno' && idx !== null;
     if (levanta) {
-      const lev = curvaLevante(tiempo, base + idx * LEVANTAR_PASO, poses, p, fotoNueva);
+      const lev = curvaLevante(tiempo, base + idx * LEVANTAR_PASO, poses, p, fotoNueva, undefined, movil);
       q.x = h.x + (from.x - h.x) * corr;
       q.y = lev.y + (from.y - h.y) * corr;
       q.s = h.s + (from.s - h.s) * corr;
@@ -1799,8 +2440,8 @@ export function estadoCapa(ms, inicio, poses, destino, opciones = {}) {
       q.ns = h.ns + (from.ns - h.ns) * corr;
       q.nr = h.nr + (from.nr - h.nr) * corr;
     } else {
-      const e = EASE_OUT(clamp01(tiempo / OTROS_DURACION));
-      const ev = EASE_OUT(clamp01(tiempo / 260));
+      const e = easeM(clamp01(tiempo / OTROS_DURACION));
+      const ev = easeM(clamp01(tiempo / 260));
       q.x = lerp(from.x, h.x, e);
       q.y = lerp(from.y, h.y, e);
       q.s = lerp(from.s, h.s, e);
@@ -1825,7 +2466,7 @@ export function estadoCapa(ms, inicio, poses, destino, opciones = {}) {
   }
 
   // Todo lo que estaba abierto se resuelve: tarjeta y chip salen, contorno se apaga.
-  const kSal = EASE_OUT(clamp01(tiempo / SALIDA_DURACION));
+  const kSal = easeM(clamp01(tiempo / SALIDA_DURACION));
   const d = deltaTarjeta(o);
   est.quad = inicio.quad * (1 - kSal);
   est.chip.o = inicio.chip.o * (1 - kSal);
@@ -1871,25 +2512,28 @@ export function estadoRetorno(ms, inicio, poses, opciones = {}) {
   est.reposo = false;
   est.pila = true;
 
-  const kCruce = EASE_OUT(clamp01(tiempo / 180));
+  const movil = Boolean(opciones && opciones.movil);
+  const easeM = easeTransicion(movil);
+  const guiaRet = movil ? GUIA_RIEL_MOVIL : GUIA_RIEL;
+  const kCruce = easeM(clamp01(tiempo / 180));
   est.comp = 1;
   est.original = inicio.original > 0 ? clamp01(inicio.original * (1 - kCruce)) : 0;
   const capasInicio = inicio.capas || capasBase();
-  const creceIniRetorno = DURACION_RETORNO - GUIA_RIEL.crecimiento;
+  const creceIniRetorno = DURACION_RETORNO - guiaRet.crecimiento;
   for (const c of CAPAS) {
     const from = capasInicio[c] || { o: 1, guia: 1 };
     let guia;
     if (tiempo <= creceIniRetorno) {
-      guia = from.guia * (1 - EASE_OUT(clamp01(tiempo / GUIA_RIEL.retraccion)));
+      guia = from.guia * (1 - easeM(clamp01(tiempo / guiaRet.retraccion)));
     } else {
-      guia = EASE_OUT(clamp01((tiempo - creceIniRetorno) / GUIA_RIEL.crecimiento));
+      guia = easeM(clamp01((tiempo - creceIniRetorno) / guiaRet.crecimiento));
     }
     est.capas[c] = { o: lerp(from.o, 1, kCruce), guia: clamp01(guia) };
   }
   est.orden = tiempo >= 450 ? ORDEN_BASE.slice() : (inicio.orden ? inicio.orden.slice() : ORDEN_BASE.slice());
   est.z = zDeOrden(est.orden);
 
-  const kPl = EASE_OUT(clamp01(tiempo / DURACION_RETORNO));
+  const kPl = easeM(clamp01(tiempo / DURACION_RETORNO));
   for (const p of PLANOS) {
     const from = inicio.planos[p];
     const to = objetivo.planos[p];
@@ -1900,8 +2544,8 @@ export function estadoRetorno(ms, inicio, poses, opciones = {}) {
     q.o = lerp(from.o, to.o, kPl);
   }
 
-  const e = EASE_OUT(clamp01(tiempo / OTROS_DURACION));
-  const ev = EASE_OUT(clamp01(tiempo / 260));
+  const e = easeM(clamp01(tiempo / OTROS_DURACION));
+  const ev = easeM(clamp01(tiempo / 260));
   for (const p of PIEZAS) {
     const from = inicio.piezas[p];
     const h = objetivo.piezas[p];
@@ -1930,7 +2574,7 @@ export function estadoRetorno(ms, inicio, poses, opciones = {}) {
 
   // Gestos: los internos se completan rápido y la capa de gesto (encima) se
   // desvanece cuando ya coinciden; nunca queda un plano a medio dibujar.
-  const evG = EASE_OUT(clamp01(tiempo / GES_RESOLVER));
+  const evG = easeM(clamp01(tiempo / GES_RESOLVER));
   const kOrigG = suave(clamp01((tiempo - GES_FUNDIDO_INI) / GES_FUNDIDO_DUR));
   const restGestos = gestosBase();
   for (const plano of ['estructura', 'contenido']) {
@@ -1938,8 +2582,9 @@ export function estadoRetorno(ms, inicio, poses, opciones = {}) {
     const destG = est.gestos[plano];
     destG.original = clamp01(fromG.original + (1 - fromG.original) * kOrigG);
     if (plano === 'estructura') {
+      const cfgTrazos = movil ? GES_ESTRUCTURA_MOVIL : GES_ESTRUCTURA;
       const progreso = {};
-      for (const tr of GES_ESTRUCTURA.trazos) {
+      for (const tr of cfgTrazos.trazos) {
         progreso[tr.id] = clamp01(lerp(fromG.progreso[tr.id], 1, evG));
       }
       destG.progreso = progreso;
@@ -1970,7 +2615,7 @@ export function estadoRetorno(ms, inicio, poses, opciones = {}) {
       destG.placaY = clamp01(lerp(fromG.placaY || 0, 0, evG));
     }
   }
-  const kSal = EASE_OUT(clamp01(tiempo / SALIDA_DURACION));
+  const kSal = easeM(clamp01(tiempo / SALIDA_DURACION));
   const d = deltaTarjeta(opciones);
   est.quad = inicio.quad * (1 - kSal);
   est.chip.o = inicio.chip.o * (1 - kSal);
@@ -1993,14 +2638,15 @@ export function estadoRetorno(ms, inicio, poses, opciones = {}) {
 // - foto vigente nueva y mensaje aún no mostrado → mensaje;
 // - mensaje mostrado y original todavía no devuelta → secuencia de vuelta;
 // - original devuelta → reposo final (sin botón).
-export function reanudarEn(fotoNueva, tiempoBase) {
+export function reanudarEn(fotoNueva, tiempoBase, opciones = {}) {
+  const tp = tiemposDe(opciones);
   const tiempo = Number(tiempoBase) || 0;
   if (!fotoNueva) {
-    if (tiempo < TIEMPOS.mensaje) return { beat: TIEMPOS.armado, fin: false };
-    return { beat: DURACION_CICLO, fin: true };
+    if (tiempo < tp.mensaje) return { beat: tp.armado, fin: false };
+    return { beat: tp.finCiclo, fin: true };
   }
-  if (tiempo < TIEMPOS.mensaje) return { beat: TIEMPOS.mensaje, fin: false };
-  return { beat: TIEMPOS.retornoFoto, fin: false };
+  if (tiempo < tp.mensaje) return { beat: tp.mensaje, fin: false };
+  return { beat: tp.retornoFoto, fin: false };
 }
 
 // Opacidad efectiva de cada plano: solo la placa (y las piezas, que llevan su
@@ -2285,7 +2931,7 @@ function iniciar() {
   const zonaEl = escenario.parentElement;
   const capasWrap = document.querySelector('.hero-capas-capas');
   const controles = document.querySelector('.hero-capas-controles');
-  const guiaMovilSvg = capasWrap ? capasWrap.querySelector('.hero-capas-guia-movil') : null;
+  const guiaMovilSvg = escenario.querySelector('.hero-capas-guia-movil');
   const guiasMoviles = {};
   if (guiaMovilSvg) {
     for (const c of CAPAS) {
@@ -2296,6 +2942,7 @@ function iniciar() {
   const textoPausa = botonPausa ? botonPausa.querySelector('.hero-capas-pausa__texto') : null;
   const anuncio = document.querySelector('[data-anuncio]');
   const originalEl = escenario.querySelector('.hero-capas-original');
+  const originalSombraEl = escenario.querySelector('.hero-capas-original__sombra');
   const quadEl = escenario.querySelector('.hero-capas-quad');
   const quadGuiaLine = quadEl ? quadEl.querySelector('.hero-capas-quad__guia') : null;
   const chipFotoEl = escenario.querySelector('.hero-capas-chip--foto-nueva');
@@ -2470,13 +3117,16 @@ function iniciar() {
     return true;
   }
 
-  function anchoChipMovil() {
-    if (!chipFotoEl) return { w: 96.8, h: 18.4 };
+  let chipMedidasMovil = { w: 96.8, h: 18.4 };
+  function medirChipMovil() {
+    if (!chipFotoEl) return false;
     const r = chipFotoEl.getBoundingClientRect();
-    return {
-      w: r.width > 0 ? r.width : 96.8,
-      h: r.height > 0 ? r.height : 18.4,
-    };
+    if (r.width <= 0 || r.height <= 0) return false;
+    const w = redondear(r.width, 2);
+    const h = redondear(r.height, 2);
+    if (Math.abs(w - chipMedidasMovil.w) < 0.02 && Math.abs(h - chipMedidasMovil.h) < 0.02) return false;
+    chipMedidasMovil = { w, h };
+    return true;
   }
 
   // El prototipo toma el escenario recién aquí (sin JS queda el arte original).
@@ -2486,6 +3136,7 @@ function iniciar() {
   if (controles) controles.hidden = false;
   esMovil = esCelular(marco ? marco.getBoundingClientRect().width : Infinity);
   medirLayoutMovil();
+  medirChipMovil();
   let poses = leerPoses();
   medirTarjeta();
 
@@ -2515,6 +3166,7 @@ function iniciar() {
     congelado: false,
     gestosListos: { estructura: false, contenido: false, diseno: true },
     oculto: 'IntersectionObserver' in window ? !visibleAhora() : false,
+    atrasoReloj: 0,
   };
 
   let ultimoEstado = null;
@@ -2527,7 +3179,7 @@ function iniciar() {
   let corriendo = false;
 
   function marcarAnimado(el, tipo) {
-    if (!corriendo) return;
+    if (!corriendo || esMovil) return;
     animando.set(el, ahora + 280);
     const actual = el.style.willChange;
     let destino = actual;
@@ -2544,6 +3196,50 @@ function iniciar() {
   function limpiarWillChange() {
     for (const el of animando.keys()) el.style.willChange = '';
     animando.clear();
+  }
+
+  let promocionActual = '';
+  let promocionIdle = null;
+  let promocionTimer = 0;
+  function cancelarLiberacionPromocion() {
+    if (promocionIdle !== null && typeof window.cancelIdleCallback === 'function') {
+      window.cancelIdleCallback(promocionIdle);
+    }
+    promocionIdle = null;
+    if (promocionTimer) {
+      window.clearTimeout(promocionTimer);
+      promocionTimer = 0;
+    }
+  }
+  function liberarPromocionSiCorresponde() {
+    promocionIdle = null;
+    promocionTimer = 0;
+    const deseada = promocionMovil(app.modo, Boolean(app.seleccion && app.seleccion.reposo), esMovil);
+    if (deseada) return;
+    if (promocionActual) {
+      escenario.removeAttribute('data-promocion');
+      promocionActual = '';
+    }
+  }
+  function programarLiberacionPromocion() {
+    if (promocionIdle !== null || promocionTimer) return;
+    if (typeof window.requestIdleCallback === 'function') {
+      promocionIdle = window.requestIdleCallback(() => liberarPromocionSiCorresponde(), { timeout: 250 });
+    } else {
+      promocionTimer = window.setTimeout(() => liberarPromocionSiCorresponde(), 0);
+    }
+  }
+  function actualizarPromocionMovil() {
+    const deseada = promocionMovil(app.modo, Boolean(app.seleccion && app.seleccion.reposo), esMovil);
+    if (deseada) {
+      cancelarLiberacionPromocion();
+      if (promocionActual !== deseada) {
+        promocionActual = deseada;
+        escenario.setAttribute('data-promocion', deseada);
+      }
+      return;
+    }
+    if (promocionActual) programarLiberacionPromocion();
   }
 
   function depurarWillChange() {
@@ -2586,10 +3282,14 @@ function iniciar() {
     const gE = estado.gestos.estructura;
     fijar(placaEstEl, 'opacity', '1');
     fijar(trazosSvgEl, 'opacity', '1');
-    for (const camino of caminosEst) {
-      const pTrazo = clamp01(gE.progreso[camino.id] === undefined ? 1 : gE.progreso[camino.id]);
-      fijar(camino.el, 'strokeDashoffset', pTrazo <= 0 ? '1.001' : String(redondear(1 - pTrazo, 4)));
-      fijar(camino.el, 'visibility', pTrazo <= 0 ? 'hidden' : 'visible');
+    const trazosActivos = (1 - clamp01(gE.original)) > 0.0005
+      || GES_ESTRUCTURA.trazos.some((tr) => (gE.progreso[tr.id] === undefined ? 1 : gE.progreso[tr.id]) < 0.999);
+    if (trazosActivos) {
+      for (const camino of caminosEst) {
+        const pTrazo = clamp01(gE.progreso[camino.id] === undefined ? 1 : gE.progreso[camino.id]);
+        fijar(camino.el, 'strokeDashoffset', pTrazo <= 0 ? '1.001' : String(redondear(1 - pTrazo, 4)));
+        fijar(camino.el, 'visibility', pTrazo <= 0 ? 'hidden' : 'visible');
+      }
     }
     const gC = estado.gestos.contenido;
     fijar(gestoContEl, 'transform', `translateY(${cqwCss(gC.placaY)})`);
@@ -2607,21 +3307,25 @@ function iniciar() {
       fijar(pe.sombra, 'opacity', opacidadCss(q.sombra * SOMBRA_ALFA));
       fijar(pe.sombra, 'transform', `translate(0cqw, ${cqwCss(SOMBRA_DY)}) scale(${redondear(q.sombraEscala, 4)})`);
     }
-    for (const k of CONTENIDO_GEOM.textosOrden) {
-      const pTexto = clamp01(gC.textos[k] ? gC.textos[k].p : 1);
-      const el = gtextos[k];
-      if (!el) continue;
-      fijar(el, 'opacity', '1');
-      const poly = clipContenido(k, pTexto);
-      if (!poly) {
-        fijar(el, 'clipPath', 'none');
-        fijar(el, 'visibility', 'visible');
-      } else if (poly.length === 0) {
-        fijar(el, 'clipPath', 'polygon(0% 0%)');
-        fijar(el, 'visibility', 'hidden');
-      } else {
-        fijar(el, 'clipPath', 'polygon(' + poly.map(([x, y]) => `${x}% ${y}%`).join(', ') + ')');
-        fijar(el, 'visibility', 'visible');
+    const textosActivos = (1 - clamp01(gC.original)) > 0.0005
+      || CONTENIDO_GEOM.textosOrden.some((k) => (gC.textos[k] ? gC.textos[k].p : 1) < 0.999);
+    if (textosActivos) {
+      for (const k of CONTENIDO_GEOM.textosOrden) {
+        const pTexto = clamp01(gC.textos[k] ? gC.textos[k].p : 1);
+        const el = gtextos[k];
+        if (!el) continue;
+        fijar(el, 'opacity', '1');
+        const poly = clipContenido(k, pTexto);
+        if (!poly) {
+          fijar(el, 'clipPath', 'none');
+          fijar(el, 'visibility', 'visible');
+        } else if (poly.length === 0) {
+          fijar(el, 'clipPath', 'polygon(0% 0%)');
+          fijar(el, 'visibility', 'hidden');
+        } else {
+          fijar(el, 'clipPath', 'polygon(' + poly.map(([x, y]) => `${x}% ${y}%`).join(', ') + ')');
+          fijar(el, 'visibility', 'visible');
+        }
       }
     }
     const placa = estado.planos.placa;
@@ -2673,6 +3377,11 @@ function iniciar() {
     fijar(msgEl, 'opacity', opacidadCss(estado.mensaje.o * estado.comp));
     fijar(msgEl, 'transform', `translate(${cqwCss(estado.mensaje.x)}, ${cqwCss(estado.mensaje.y)}) scale(${redondear(estado.mensaje.s, 4)})`);
 
+    if (esMovil && originalSombraEl) {
+      fijar(originalSombraEl, 'opacity', opacidadCss(estado.original));
+    } else if (originalSombraEl) {
+      quitar(originalSombraEl, 'opacity');
+    }
     if (esMovil && layoutMovil && estado.nombres) {
       aplicarMovil(estado);
     } else {
@@ -2751,8 +3460,7 @@ function iniciar() {
     if (!layoutMovil) return;
     if (guiaMovilSvg) fijar(guiaMovilSvg, 'viewBox', `0 0 ${redondear(layoutMovil.V, 2)} ${redondear(layoutMovil.H, 2)}`);
     if (quadGuiaLine) {
-      const { w: anchoChip, h: altoChip } = anchoChipMovil();
-      const chip = chipMovil(layoutMovil, anchoChip, altoChip);
+      const chip = chipMovil(layoutMovil, chipMedidasMovil.w, chipMedidasMovil.h);
       fijar(quadGuiaLine, 'x1', String(redondear(chip.leader.x, 2)));
       fijar(quadGuiaLine, 'y1', String(redondear(chip.leader.y1, 2)));
       fijar(quadGuiaLine, 'x2', String(redondear(chip.leader.x, 2)));
@@ -2791,7 +3499,7 @@ function iniciar() {
       case 'retorno':
         return estadoRetorno(app.retorno ? app.retorno.ms : DURACION_RETORNO, app.retorno.inicio, poses, o);
       case 'fin':
-        return estadoEn(DURACION_CICLO, poses, o);
+        return estadoEn(tiemposDe(o).finCiclo, poses, o);
       default:
         return estadoEn(app.tiempo, poses, o);
     }
@@ -2856,6 +3564,7 @@ function iniciar() {
   function render() {
     const estado = estadoActual();
     ultimoEstado = estado;
+    actualizarPromocionMovil();
     aplicarEstado(estado);
     actualizarUI();
     const quieto = esQuieto(estado);
@@ -2884,6 +3593,7 @@ function iniciar() {
     if (rafId !== null || !debeCorrer()) return;
     corriendo = true;
     ultimoTs = null;
+    app.atrasoReloj = 0;
     rafId = window.requestAnimationFrame(tic);
   }
 
@@ -2893,6 +3603,7 @@ function iniciar() {
       rafId = null;
     }
     ultimoTs = null;
+    app.atrasoReloj = 0;
     corriendo = false;
     limpiarWillChange();
   }
@@ -2910,11 +3621,15 @@ function iniciar() {
       ultimoTs = null;
       return;
     }
-    const dt = ultimoTs === null ? 0 : limitarDelta(ts - ultimoTs);
+    const dtCrudo = ultimoTs === null ? 0 : ts - ultimoTs;
     ultimoTs = ts;
+    const avanceReloj = pasoRelojSuave(dtCrudo, app.atrasoReloj);
+    app.atrasoReloj = avanceReloj.atraso;
+    const dt = avanceReloj.paso;
     if (app.modo === 'auto') {
-      app.tiempo = Math.min(DURACION_CICLO, app.tiempo + dt);
-      if (app.tiempo >= DURACION_CICLO) {
+      const finCiclo = tiemposDe(opciones()).finCiclo;
+      app.tiempo = Math.min(finCiclo, app.tiempo + dt);
+      if (app.tiempo >= finCiclo) {
         app.modo = 'fin';
         app.terminado = true;
       }
@@ -2928,7 +3643,7 @@ function iniciar() {
         app.retorno = null;
         if (r.fin) {
           app.modo = 'fin';
-          app.tiempo = DURACION_CICLO;
+          app.tiempo = tiemposDe(opciones()).finCiclo;
           app.terminado = true;
         } else {
           app.modo = 'auto';
@@ -3068,7 +3783,9 @@ function iniciar() {
     const disponible = destino === 'diseno' ? true : app.gestosListos[destino] === true;
     const o = { ...opciones(), gestoDisponible: disponible };
     const duracion = duracionCapa(actual, poses, destino, o);
-    if (app.modo !== 'capas' && app.modo !== 'retorno') app.tiempoBase = app.modo === 'fin' ? DURACION_CICLO : app.tiempo;
+    if (app.modo !== 'capas' && app.modo !== 'retorno') {
+      app.tiempoBase = app.modo === 'fin' ? tiemposDe(opciones()).finCiclo : app.tiempo;
+    }
     app.capaActual = destino;
     app.pausado = false;
     app.retorno = null;
@@ -3091,7 +3808,7 @@ function iniciar() {
   function reanudarCiclo() {
     if (app.terminado) return; // tras el reposo final no hay «Reanudar»
     const actual = estadoActual();
-    const paso = reanudarEn(actual.fotoNueva === true, app.tiempoBase);
+    const paso = reanudarEn(actual.fotoNueva === true, app.tiempoBase, opciones());
     app.modo = 'retorno';
     app.seleccion = null;
     app.capaActual = null;
@@ -3178,6 +3895,7 @@ function iniciar() {
       const capturado = ultimoEstado;
       esMovil = ahoraCelular;
       medirLayoutMovil();
+      medirChipMovil();
       poses = leerPoses();
       medirTarjeta();
       if (app.modo === 'capas' && app.seleccion && !app.seleccion.reposo) {
@@ -3206,8 +3924,9 @@ function iniciar() {
     // Cualquier cambio de ancho del marco mueve el centro de la tarjeta en cqw.
     const observadorAncho = new ResizeObserver(() => {
       const cambioLayout = medirLayoutMovil();
+      const cambioChip = medirChipMovil();
       const cambio = medirTarjeta();
-      if ((cambio || cambioLayout) && !corriendo) render();
+      if ((cambio || cambioLayout || cambioChip) && !corriendo) render();
     });
     observadorAncho.observe(marco);
     if (zonaEl) observadorAncho.observe(zonaEl);
@@ -3299,10 +4018,11 @@ function iniciar() {
     tomarControlInicial();
     if (!congelarGesto) programarCargaGestos();
   } else if (Number.isFinite(tiempoPedido)) {
-    app.tiempo = Math.min(Math.max(tiempoPedido, 0), DURACION_CICLO);
-    if (app.tiempo >= DURACION_CICLO) {
+    const finUrl = tiemposDe(opciones()).finCiclo;
+    app.tiempo = Math.min(Math.max(tiempoPedido, 0), finUrl);
+    if (app.tiempo >= finUrl) {
       app.modo = 'fin';
-      app.tiempo = DURACION_CICLO;
+      app.tiempo = finUrl;
       app.terminado = true;
       app.pausado = false;
     } else {

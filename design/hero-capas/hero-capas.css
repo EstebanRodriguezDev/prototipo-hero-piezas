@@ -943,6 +943,8 @@ html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas-controles[hidd
    460px), W = (V - 16) / 0.838, H = 0.81 W + 38.
    ========================================================================== */
 .hero-capas-prototipo .hero-capas-guia-movil { display: none; }
+.hero-capas-prototipo .hero-capas-plano__sombra,
+.hero-capas-prototipo .hero-capas-original__sombra { display: none; }
 
 @container marco (max-width: 559.98px) {
   .hero-capas-prototipo .hero-capas-zona {
@@ -1005,15 +1007,42 @@ html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas-controles[hidd
 
   .hero-capas-prototipo .hero-capas-capa__guia { display: none; }
 
+  /* Líneas dentro del lienzo (su contexto de apilado): por encima de los
+     planos y por debajo de piezas/foto suelta, contorno, chip y mensaje. */
   .hero-capas-prototipo .hero-capas-guia-movil {
+    display: block;
+    position: absolute;
+    inset: auto;
+    inset-inline-start: calc(5.3cqw - 8px);
+    inset-block-start: 4cqw;
+    inline-size: calc(83.8cqw + 16px);
+    block-size: calc(81cqw + 38px);
+    overflow: visible;
+    pointer-events: none;
+    z-index: 6;
+  }
+  .hero-capas-prototipo .hero-capas-piezas { z-index: 10; }
+  .hero-capas-prototipo .hero-capas-quad { z-index: 11; }
+  .hero-capas-prototipo .hero-capas-chip { z-index: 12; }
+  .hero-capas-prototipo .hero-capas-mensaje { z-index: 13; }
+  .hero-capas-prototipo .hero-capas-original { z-index: 9; }
+  .hero-capas-prototipo .hero-capas-original__sombra {
     display: block;
     position: absolute;
     inset: 0;
     inline-size: 100%;
     block-size: 100%;
-    overflow: visible;
+    z-index: 8;
     pointer-events: none;
+  }
+  .hero-capas-prototipo .hero-capas-plano__sombra {
+    display: block;
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
     z-index: 0;
+    pointer-events: none;
   }
 
   .hero-capas-prototipo .hero-capas-guia-movil path {
@@ -1061,10 +1090,35 @@ html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas-controles[hidd
     margin-block-start: 12px;
   }
 
-  /* Sombras móviles pre-desenfocadas: sin blur vivo en las capas que se mueven. */
+  /* Sin filtros CSS vivos sobre arte que se mueve o contiene hijos que se mueven:
+     sombras de plano/cortes y atenuado vienen de imágenes pre-renderizadas. */
+  .hero-capas-prototipo .hero-capas-plano img,
+  .hero-capas-prototipo .hero-capas-original,
+  .hero-capas-prototipo .hero-capas-pieza__tenue,
   .hero-capas-prototipo .hero-capas-pieza__sombra,
   .hero-capas-prototipo .hero-capas-gesto .hero-capas-pieza__sombra {
     filter: none;
+  }
+
+  /* will-change se activa una sola vez para todo lo que se mueve durante la
+     pasada automática o durante una selección; nunca por elemento y por cuadro. */
+  .hero-capas-prototipo .hero-capas[data-promocion] .hero-capas-plano,
+  .hero-capas-prototipo .hero-capas[data-promocion] .hero-capas-piezas,
+  .hero-capas-prototipo .hero-capas[data-promocion] .hero-capas-pieza,
+  .hero-capas-prototipo .hero-capas[data-promocion] .hero-capas-pieza img,
+  .hero-capas-prototipo .hero-capas[data-promocion] .hero-capas-gesto,
+  .hero-capas-prototipo .hero-capas[data-promocion] .hero-capas-gesto img,
+  .hero-capas-prototipo .hero-capas[data-promocion] .hero-capas-gpieza,
+  .hero-capas-prototipo .hero-capas[data-promocion] .hero-capas-gtexto,
+  .hero-capas-prototipo .hero-capas[data-promocion] .hero-capas-gesto__trazos,
+  .hero-capas-prototipo .hero-capas[data-promocion] .hero-capas-quad,
+  .hero-capas-prototipo .hero-capas[data-promocion] .hero-capas-chip,
+  .hero-capas-prototipo .hero-capas[data-promocion] .hero-capas-mensaje,
+  .hero-capas-prototipo .hero-capas[data-promocion] .hero-capas-capas,
+  .hero-capas-prototipo .hero-capas[data-promocion] .hero-capas-capa,
+  .hero-capas-prototipo .hero-capas[data-promocion] .hero-capas-guia-movil,
+  .hero-capas-prototipo .hero-capas[data-promocion] .hero-capas-guia-movil path {
+    will-change: transform, opacity;
   }
 
   /* Dispersas en celular: botón y -15; las tres tarjetas x 0, y 40, s .75. */
