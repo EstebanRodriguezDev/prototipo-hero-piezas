@@ -582,10 +582,70 @@
 
 .hero-capas-prototipo [hidden] { display: none !important; }
 
+/* Primera carga con JS: el script inline de <head> marca html[data-hero-capas="inicial"]
+   antes del primer pintado. Bajo esa marca la escena y el riel (nombres y guías)
+   quedan invisibles con su espacio reservado (sin salto de layout) hasta que el
+   módulo escribe t=0 y retira la marca en el mismo cuadro. Con movimiento
+   reducido no se oculta nada: el arte completo se ve desde el primer cuadro. */
+html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas,
+html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas-capas,
+html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas-controles {
+  visibility: hidden !important;
+}
+
+html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas-capas[hidden] {
+  display: block !important;
+}
+
+html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas-controles[hidden] {
+  display: flex !important;
+}
+
+@container marco (max-width: 559.98px) {
+  html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas-capas[hidden] {
+    display: grid !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas,
+  html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas-capas,
+  html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas-controles {
+    visibility: visible !important;
+  }
+
+  html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas-capas[hidden],
+  html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas-controles[hidden] {
+    display: none !important;
+  }
+}
+
+/* Primera carga: ninguna imagen se pinta antes de cargar y decodificar, y una
+   imagen fallida queda oculta. Las capas de gesto (imgs con data-src, SVG con
+   image[data-href]) permanecen con visibility:hidden hasta que el motor las
+   activa con sus imágenes ya listas. */
+.hero-capas-prototipo .hero-capas[data-prototipo] img:not([data-lista]),
+.hero-capas-prototipo .hero-capas img[data-error],
+.hero-capas-prototipo .hero-capas-gesto img:not([src]),
+.hero-capas-prototipo .hero-capas-gesto image:not([href]) {
+  visibility: hidden !important;
+}
+
+.hero-capas-prototipo .hero-capas img,
+.hero-capas-prototipo .hero-capas svg {
+  outline: none;
+}
+
 /* Sin JS o con el módulo caído, el HTML trae data-moment="rest": se ve el arte
    original completo y los botones siguen ocultos. Con el módulo corriendo, el
    escenario pasa a data-prototipo y todo lo gobierna el estado inline. */
-.hero-capas-prototipo .hero-capas-original { display: block; z-index: 9; }
+.hero-capas-prototipo .hero-capas-original {
+  display: block;
+  z-index: 9;
+  filter:
+    drop-shadow(0 1px 0 var(--rw-color-overlay-border))
+    drop-shadow(0 20px 45px rgb(0 0 0 / 28%));
+}
 
 /* Reposo sin JS (data-moment="rest"): el original es el plano de Diseño visual
    (placa + piezas); Estructura y Contenido quedan visibles debajo. */
@@ -802,34 +862,33 @@
   }
 }
 
-/* ---------- Gestos de capa (Estructura, Contenido) y chips de gesto ---------- */
+/* ---------- Gestos de capa (Estructura, Contenido) ---------- */
 
-/* Cada plano guarda su imagen original arriba (z 2) y, debajo (z 1), la capa
-   del gesto (placa + piezas/trazos). Fuera del gesto manda la original; en el
-   gesto la original se funde y deja ver la capa del gesto. */
+/* Cada plano guarda su imagen original como base opaca (z 1, fuente única de
+   la sombra de plano) y, encima (z 2), la capa del gesto (placa + piezas o
+   trazos). Fuera del gesto la capa de gesto está oculta; durante el gesto se
+   funde por opacidad sobre el original, así la cobertura nunca baja de 1 ni
+   la sombra se duplica o desaparece. */
 .hero-capas-prototipo .hero-capas-plano__original {
   position: relative;
-  z-index: 2;
+  z-index: 1;
 }
 
 .hero-capas-prototipo .hero-capas-gesto {
   position: absolute;
-  z-index: 1;
+  z-index: 2;
   inset: 0;
   inline-size: 100%;
   block-size: 100%;
+  visibility: hidden;
+  opacity: 0;
   pointer-events: none;
 }
 
-/* La sombra de plano va sólo en la placa (estática): su silueta es la del
-   plano completo y así el filtro no se re-rasteriza en cada cuadro. */
+/* La capa de gesto no lleva filtro de sombra: la sombra de plano es sólo la
+   del plano original (estática), para que no se duplique ni parpadee. */
 .hero-capas-prototipo .hero-capas-gesto img { filter: none; }
 
-.hero-capas-prototipo .hero-capas-gesto img.hero-capas-gesto__placa {
-  filter:
-    drop-shadow(0 1px 0 var(--rw-color-overlay-border))
-    drop-shadow(0 20px 45px rgb(0 0 0 / 28%));
-}
 .hero-capas-prototipo .hero-capas-gesto .hero-capas-pieza__sombra { filter: blur(9px) brightness(0); }
 
 .hero-capas-prototipo .hero-capas-gesto__placa {
@@ -866,44 +925,3 @@
    ocultas por defecto y el renderer escribe su opacidad inline. */
 .hero-capas-prototipo .hero-capas-gesto img,
 .hero-capas-prototipo .hero-capas-gesto__trazos { opacity: 0; }
-
-/* Chips de gesto: mismo estilo que «Foto nueva» y un ancla común para las tres
-   capas (el renderer escribe left/top medidos una vez por layout, arriba del
-   arte más alto bajo su ancho). La guía de 1 px (color de acción) nace en el
-   chip y llega al borde del plano; crece y se desvanece con el chip. */
-.hero-capas-prototipo .hero-capas-chip--gesto {
-  z-index: 10;
-  inset-block-start: 8.5cqw;
-  inset-block-end: auto;
-  inset-inline-start: 18cqw;
-  inset-inline-end: auto;
-  transform: none;
-  pointer-events: none;
-}
-
-.hero-capas-prototipo .hero-capas-gesto-guia {
-  position: absolute;
-  z-index: 9;
-  inset: 0;
-  inline-size: 100%;
-  block-size: 100%;
-  overflow: visible;
-  pointer-events: none;
-}
-
-.hero-capas-prototipo .hero-capas-gesto-guia line {
-  fill: none;
-  stroke: var(--rw-color-action);
-  stroke-width: 1;
-  stroke-linecap: round;
-  opacity: 0;
-}
-
-/* Lienzo muy angosto (257-280 px): chips un poco más compactos para que el
-   ancla común quede dentro del escenario con el mismo hueco (~2-3 %). */
-@container lienzo (max-width: 280px) {
-  .hero-capas-prototipo .hero-capas-chip--gesto {
-    padding: 1px 5px;
-    font-size: 11px;
-  }
-}

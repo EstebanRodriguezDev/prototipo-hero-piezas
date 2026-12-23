@@ -1,7 +1,7 @@
 // Hero «capas» — prototipo animado (design/hero-capas/prototipo.html).
 //
 // Núcleo puro (sin DOM): estadoEn(t, poses, opciones), estadoCapa(...),
-// estadoRetorno(...), estadoArranque(...) y reanudarEn(...) se pueden importar
+// estadoRetorno(...) y reanudarEn(...) se pueden importar
 // desde Node para probar la línea de tiempo. El DOM se toca recién en iniciar().
 //
 // Una sola pasada: entrada de planos → vuelo/encastre de piezas → descanso →
@@ -81,7 +81,6 @@ export const STACK_DURACION = 900;
 
 export const CRUCE = 180;
 export const DURACION_RETORNO = 520;
-export const DURACION_ARRANQUE = 420; // fundido previo al arranque (espera de imágenes)
 
 // ---------- Línea de tiempo (ms absolutos) ----------
 export const TIEMPOS = {
@@ -90,8 +89,8 @@ export const TIEMPOS = {
   cambio: 5420, // 3020 + 2400 (descanso)
   cambioDur: 4060, // incluye el cruce de 180 ms al volver a la composición
   mensaje: 9480, // 5420 + 4060
-  mensajeDur: 5560, // botón → tarjetas → mensaje (3.6 s) → Lago reasienta
-  finCiclo: 15040, // 9480 + 5560: reposo final con la foto nueva
+  mensajeDur: 6560, // botón → tarjetas en recorrido → mensaje (3.6 s) → Lago reasienta
+  finCiclo: 16040, // 9480 + 6560: reposo final con la foto nueva
 };
 export const DURACION_CICLO = TIEMPOS.finCiclo;
 
@@ -110,17 +109,23 @@ const CAMBIO = {
 };
 
 // Sub-tiempos del mensaje (relativos al inicio de `mensaje`).
+// Botón (0) → Montaña (200), Lago (650), Bosque (1100) suben y se asientan
+// una por una (paso 450: cada una arranca cuando la anterior empieza a bajar)
+// → Lago vuelve a subir (1550, ya asentada desde 1450; arriba para siempre a
+// los 1850) → tarjeta desde Lago (1900-2360) → sostén 3.6 s → sale (5960-6180)
+// → Lago reasienta (6180-6560).
 const MENSAJE = {
   pulsoFin: 180,
   tarjetasIni: 200,
-  tarjetasPaso: 45,
-  tarjetaEntraIni: 900,
-  tarjetaEntraFin: 1360,
-  tarjetaSaleIni: 4960,
-  tarjetaSaleFin: 5180,
-  lagoCaidaIni: 5180,
-  sueltaIni: 5180,
-  sueltaFin: 5380,
+  tarjetasPaso: 450,
+  lagoSegundoIni: 1550,
+  tarjetaEntraIni: 1900,
+  tarjetaEntraFin: 2360,
+  tarjetaSaleIni: 5960,
+  tarjetaSaleFin: 6180,
+  lagoCaidaIni: 6180,
+  sueltaIni: 5960,
+  sueltaFin: 6180,
 };
 
 // Selección de capa.
@@ -302,80 +307,23 @@ export const GES_CONTENIDO = {
   acerca: 420,
   caida: 320,
   altoInicial: -9, // cqw sobre su caja
-  inicioPieza: { 'c-foto': 0, 'c-tarjeta-1': 90, 'c-tarjeta-2': 170, 'c-tarjeta-3': 250 },
-  inicioPiezaMovil: { 'c-foto': 0, 'c-tarjeta-1': 0, 'c-tarjeta-2': 0, 'c-tarjeta-3': 0 },
+  // Primero se escriben el título y los renglones; recién cuando termina el
+  // último renglón (700) empieza a acercarse la foto (680, leve solape) y
+  // después las tarjetas, hasta asentarse todas a los 1680.
+  inicioPieza: { 'c-foto': 680, 'c-tarjeta-1': 780, 'c-tarjeta-2': 860, 'c-tarjeta-3': 940 },
+  inicioPiezaMovil: { 'c-foto': 720, 'c-tarjeta-1': 720, 'c-tarjeta-2': 720, 'c-tarjeta-3': 720 },
   escritura: {
-    'c-titulo': [1080, 1540],
-    'c-renglon-1': [1160, 1580],
-    'c-renglon-2': [1240, 1630],
-    'c-renglon-3': [1320, 1680],
+    'c-titulo': [100, 560],
+    'c-renglon-1': [180, 600],
+    'c-renglon-2': [260, 650],
+    'c-renglon-3': [340, 700],
   },
 };
-
-export const GES_CHIP = { aparece: 180, espera: 2200, fade: 260, salida: 160 };
 
 // Retracción/crecimiento de las guías del riel de nombres mientras los planos
 // pasan al frente (o vuelven en reanudar): se recogen en 160 ms y crecen en
 // los últimos 250 ms del movimiento de la pila, con la curva de la entrada.
 export const GUIA_RIEL = { retraccion: 160, crecimiento: 250 };
-
-// Borde superior largo (en % del lienzo) de cada plano cuando está al frente
-// en su slot de selección: y% = b + m * x% hasta la esquina (esquinaX/Y),
-// medido sobre el arte real (alfa>32) de estructura.webp (-28%), contenido.webp
-// (-14%) y placa-diseño + piezas (0%). Precisión < 0.7 px en 540.
-export const BORDE_PLANO = {
-  estructura: { b: 37.7867, m: -0.44321, esquinaX: 61.85, esquinaY: 10.56 },
-  contenido: { b: 38.0158, m: -0.44962, esquinaX: 58.15, esquinaY: 12.04 },
-  diseno: { b: 33.2995, m: -0.44036, esquinaX: 55.19, esquinaY: 8.89 },
-};
-
-// Ancla común de los tres chips de gesto: mismo left/top para las tres capas,
-// arriba del arte más alto (diseño visual) bajo el ancho del chip, con ~2.3 %
-// de separación del lienzo.
-export const CHIP_GESTO_GEOM = { izquierda: 18, separacion: 2.3, margenMinimo: 0.2 };
-
-export function bordeYPlano(capa, xPct) {
-  const e = BORDE_PLANO[capa];
-  if (!e) return 0;
-  if (xPct >= e.esquinaX) return e.esquinaY;
-  return e.b + e.m * xPct;
-}
-
-export function anclaChipGesto(anchoLienzo, anchoMaxChip, altoChip) {
-  const ancho = Number(anchoLienzo) || 1;
-  const wPct = ((Number(anchoMaxChip) || 0) / ancho) * 100;
-  const hPct = ((Number(altoChip) || 0) / ancho) * 100;
-  const xR = CHIP_GESTO_GEOM.izquierda + wPct;
-  let bordeMin = Infinity;
-  for (const capa of ['estructura', 'contenido', 'diseno']) {
-    const y = bordeYPlano(capa, xR);
-    if (y < bordeMin) bordeMin = y;
-  }
-  const yPct = Math.max(CHIP_GESTO_GEOM.margenMinimo, bordeMin - CHIP_GESTO_GEOM.separacion - hPct);
-  return {
-    xPct: CHIP_GESTO_GEOM.izquierda,
-    yPct,
-    anchoPct: wPct,
-    altoPct: hPct,
-    bordeMinPct: bordeMin,
-    separacionPct: bordeMin - (yPct + hPct),
-  };
-}
-
-// Guía de 1 px desde la esquina inferior derecha del chip hasta el borde
-// superior del plano al frente (en % del lienzo). Si el chip pasa la esquina
-// del plano, termina en la esquina.
-export function guiaChipGesto(capa, anchoLienzo, ancla, chipAncho, chipAlto) {
-  const ancho = Number(anchoLienzo) || 1;
-  const wPct = ((Number(chipAncho) || 0) / ancho) * 100;
-  const hPct = ((Number(chipAlto) || 0) / ancho) * 100;
-  const x1 = ancla.xPct + wPct;
-  const y1 = ancla.yPct + hPct;
-  const e = BORDE_PLANO[capa] || BORDE_PLANO.diseno;
-  const x2 = Math.max(ancla.xPct, Math.min(x1, e.esquinaX));
-  const y2 = bordeYPlano(capa, x2);
-  return { x1, y1, x2, y2 };
-}
 
 const PREP_GESTO = 260;
 const GES_ALIVIO = 320;
@@ -446,8 +394,10 @@ function curvaContenido(gl, movil) {
   for (const k of CONTENIDO_GEOM.piezasOrden) piezas[k] = piezaContenidoGesto(k, gl, movil);
   const textos = {};
   for (const k of CONTENIDO_GEOM.textosOrden) textos[k] = { p: progresoTexto(k, gl) };
+  const inicioFoto = (movil ? GES_CONTENIDO.inicioPiezaMovil : GES_CONTENIDO.inicioPieza)['c-foto'] || 0;
+  const contactoFoto = inicioFoto + GES_CONTACTO_FOTO;
   let placaY = 0;
-  if (gl > GES_CONTACTO_FOTO) placaY += dipEn(gl - GES_CONTACTO_FOTO);
+  if (gl > contactoFoto) placaY += dipEn(gl - contactoFoto);
   return { piezas, textos, placaY };
 }
 
@@ -473,8 +423,8 @@ function textosContenidoRest() {
   return textos;
 }
 
-// Estado de los gestos en reposo: todo completo y el original visible encima
-// (las capas de gesto quedan ocultas detrás de la imagen original del plano).
+// Estado de los gestos en reposo: internos completos y capa de gesto oculta
+// (opacidad 0) sobre la imagen original del plano, que queda como base opaca.
 function gestosBase() {
   return {
     estructura: { original: 1, progreso: progresoCompleto() },
@@ -523,7 +473,8 @@ function corregirContenido(curve, from, corr, movil) {
 }
 
 // Resolución rápida de un gesto interrumpido: los internos llegan al completo
-// en GES_RESOLVER y el original (encima) cruza de 0 a 1 cuando ya coinciden.
+// en GES_RESOLVER y la capa de gesto (encima) se desvanece a opacidad 0
+// (original → 1) cuando ya coinciden los píxeles.
 function resolverGestoPlano(plano, from, tiempo) {
   const ev = EASE_OUT(clamp01(tiempo / GES_RESOLVER));
   const kOrig = suave(clamp01((tiempo - GES_FUNDIDO_INI) / GES_FUNDIDO_DUR));
@@ -555,42 +506,6 @@ function resolverGestoPlano(plano, from, tiempo) {
     textos[k] = { p: clamp01(lerp(from.textos[k].p, 1, ev)) };
   }
   return { original, piezas, textos, placaY: lerp(from.placaY || 0, 0, ev) };
-}
-
-// Chip del gesto: aparece al empezar el gesto (fundido de 180 ms), queda
-// ~2.2 s después de que el gesto termina y se va con un fundido de 260 ms.
-// Sólo hay uno a la vez; una elección nueva desvanece el anterior.
-function chipGestoEn(t, prev, destino, chipIni, gestoEnd, hayGesto) {
-  const p = prev && typeof prev === 'object' ? prev : { capa: null, o: 0 };
-  const prevO = Number.isFinite(p.o) ? clamp01(p.o) : 0;
-  const prevCapa = p.capa || null;
-  if (!hayGesto) {
-    if (prevCapa && prevO > 0.001) {
-      const o = prevO * (1 - suave(clamp01(t / GES_CHIP.salida)));
-      if (o > 0.001) return { capa: prevCapa, o };
-    }
-    return { capa: null, o: 0 };
-  }
-  const holdEnd = Math.max(gestoEnd, chipIni) + GES_CHIP.espera;
-  const fadeEnd = holdEnd + GES_CHIP.fade;
-  if (chipIni <= 0 && prevCapa === destino) {
-    if (t >= fadeEnd) return { capa: null, o: 0 };
-    const rampa = EASE_OUT(clamp01(t / GES_CHIP.aparece));
-    let o = Math.max(prevO, rampa);
-    if (t > holdEnd) o *= 1 - EASE_OUT(clamp01((t - holdEnd) / GES_CHIP.fade));
-    return { capa: destino, o: clamp01(o) };
-  }
-  if (t < chipIni) {
-    if (prevCapa && prevO > 0.001) {
-      const o = prevO * (1 - suave(clamp01(t / GES_CHIP.salida)));
-      if (o > 0.001) return { capa: prevCapa, o };
-    }
-    return { capa: null, o: 0 };
-  }
-  if (t >= fadeEnd) return { capa: null, o: 0 };
-  let o = EASE_OUT(clamp01((t - chipIni) / GES_CHIP.aparece));
-  if (t > holdEnd) o = 1 - EASE_OUT(clamp01((t - holdEnd) / GES_CHIP.fade));
-  return { capa: destino, o: clamp01(o) };
 }
 
 // Recorte de un texto de Contenido a lo largo de su dirección isométrica:
@@ -689,7 +604,6 @@ function armarBase(poses, opciones, conNueva) {
     mensaje: { o: 0, x: 0, y: 0, s: 1 },
     capas: capasBase(),
     gestos: gestosBase(),
-    chipGesto: { capa: null, o: 0 },
     quieto: false,
   };
 }
@@ -855,14 +769,15 @@ function estadoEntrada(t, poses, opciones) {
   return est;
 }
 
-// ---------- Descanso: retención armada sobre el arte original ----------
+// ---------- Descanso: retención armada sobre la composición ----------
 
 function estadoArmado(h, poses, opciones) {
+  // La composición queda siempre encendida (sin cruce al arte original): sus
+  // piezas en casa recomponen el mismo arte y la sombra de plano es una sola.
   const est = armarBase(poses, opciones, false);
   est.fase = 'armado';
-  const w = suave(clamp01(h / CRUCE));
-  est.original = w;
-  est.comp = 1 - w;
+  est.original = 0;
+  est.comp = 1;
   return est;
 }
 
@@ -873,9 +788,10 @@ function estadoCambio(c, poses, opciones) {
   est.fase = 'cambio';
   const enContactoFoto = c >= CONTACTO_CAMBIO - 1e-6;
   est.fotoNueva = enContactoFoto;
-  const w = suave(clamp01(c / CRUCE));
-  est.original = 1 - w;
-  est.comp = w;
+  // Misma regla que en el descanso: composición encendida y sin cruce; el
+  // cambio de foto se ve sobre la placa, nunca contra el arte original.
+  est.original = 0;
+  est.comp = 1;
 
   const q = est.piezas.foto;
   const m2 = poses.fotoSuelta || { x: 22, y: -11, s: 0.85, r: 3 };
@@ -975,7 +891,6 @@ function estadoCambio(c, poses, opciones) {
 // ---------- Mensaje: «Ver destinos» → tarjetas → consulta por el Lago ----------
 
 function estadoMensaje(m, poses, opciones) {
-  const movil = Boolean(opciones.movil);
   const est = armarBase(poses, opciones, true);
   est.fase = 'mensaje';
 
@@ -988,15 +903,22 @@ function estadoMensaje(m, poses, opciones) {
   b.tenue = press;
   est.planos.placa.y += dipEn(m);
 
-  // Las tres tarjetas destino levantan con el levante de piezas ya aprobado
-  // (mismo curvaLevante): Montaña y Bosque vuelven a asentarse; Lago queda
-  // arriba (3.8 % del lienzo) hasta que la tarjeta de mensaje termina.
-  const paso = movil ? 0 : MENSAJE.tarjetasPaso;
+  // Recorrido de tarjetas (escritorio y celular): Montaña, Lago y Bosque
+  // suben y se asientan una por una con el levante aprobado, arrancando cada
+  // una mientras la anterior empieza a bajar (paso 450 ms). Después Lago
+  // —ya asentada— vuelve a subir y se queda arriba hasta que sale el mensaje.
   const tarjetas = [['tarjeta-montana', 0], ['tarjeta-lago', 1], ['tarjeta-bosque', 2]];
   for (const [p, i] of tarjetas) {
-    const inicio = MENSAJE.tarjetasIni + i * paso;
-    const caidaInicio = p === 'tarjeta-lago' ? MENSAJE.lagoCaidaIni : undefined;
-    asignarPieza(est.piezas[p], curvaLevante(m, inicio, poses, p, true, caidaInicio));
+    const inicio = MENSAJE.tarjetasIni + i * MENSAJE.tarjetasPaso;
+    let lev;
+    if (p === 'tarjeta-lago') {
+      lev = m < MENSAJE.lagoSegundoIni
+        ? curvaLevante(m, inicio, poses, p, true)
+        : curvaLevante(m, MENSAJE.lagoSegundoIni, poses, p, true, MENSAJE.lagoCaidaIni);
+    } else {
+      lev = curvaLevante(m, inicio, poses, p, true);
+    }
+    asignarPieza(est.piezas[p], lev);
   }
 
   // Tarjeta de mensaje: mismo movimiento que antes (translate + escala desde
@@ -1110,7 +1032,6 @@ function igualEstadoNumerico(a, b) {
   if (!cerca(a.mensaje.o, b.mensaje.o) || !cerca(a.mensaje.x, b.mensaje.x)
     || !cerca(a.mensaje.y, b.mensaje.y) || !cerca(a.mensaje.s, b.mensaje.s)) return false;
   if (!mismoValor(a.gestos, b.gestos)) return false;
-  if (!mismoValor(a.chipGesto, b.chipGesto)) return false;
   return true;
 }
 
@@ -1163,39 +1084,17 @@ export function duracionCapa(inicio, poses, destino, opciones = {}) {
   const retrasoPila = inicio.original > 0.001 ? CRUCE_PILA : 0;
   const planesMueven = planosDesviados(inicio, objetivo);
   const finPilaAbs = cambiaOrden ? retrasoPila + STACK_DURACION : (planesMueven ? PLANOS_RESOLVER : 0);
+  const pilaFin = retrasoPila + (cambiaOrden ? STACK_DURACION : 0);
   const hayGesto = destino === 'diseno' ? true : (o.gestoDisponible !== false);
-  if (destino === 'diseno') {
-    const base = retrasoPila + (cambiaOrden ? 450 : 0);
-    const durG = duracionGesto('diseno', o);
-    const gestoEnd = base + durG;
-    const chipIni = Math.max(base, finPilaAbs);
-    const holdEnd = Math.max(gestoEnd, chipIni) + GES_CHIP.espera;
-    const fadeEnd = holdEnd + GES_CHIP.fade;
-    return Math.max(
-      retrasoPila + (cambiaOrden ? STACK_DURACION : 0),
-      OTROS_DURACION,
-      SALIDA_DURACION,
-      gestoEnd,
-      fadeEnd,
-    );
-  }
   if (!hayGesto) {
     if (!cambiaOrden && !planesMueven && igualEstadoNumerico(inicio, objetivo)) return 0;
-    return Math.max(
-      cambiaOrden ? retrasoPila + STACK_DURACION : PLANOS_RESOLVER,
-      OTROS_DURACION,
-      SALIDA_DURACION,
-      CRUCE_PILA,
-      inicio.chipGesto && inicio.chipGesto.o > 0 ? GES_CHIP.salida : 0,
-    );
+    return Math.max(finPilaAbs, OTROS_DURACION, SALIDA_DURACION, CRUCE_PILA);
   }
+  // La selección termina cuando termina el gesto: ya no hay espera de chip.
   const tGestoIni = tInicioGesto(inicio, poses, destino, o);
   const durG = duracionGesto(destino, o);
   const gestoEnd = tGestoIni + durG;
-  const chipIni = Math.max(tGestoIni, finPilaAbs);
-  const holdEnd = Math.max(gestoEnd, chipIni) + GES_CHIP.espera;
-  const fadeEnd = holdEnd + GES_CHIP.fade;
-  return Math.max(gestoEnd, fadeEnd, OTROS_DURACION, SALIDA_DURACION, retrasoPila);
+  return Math.max(gestoEnd, OTROS_DURACION, SALIDA_DURACION, CRUCE_PILA, pilaFin);
 }
 
 // Levante y reasiento de una pieza con el movimiento aprobado:
@@ -1222,21 +1121,23 @@ function curvaLevante(t, inicio, poses, p, fotoNueva, caidaInicio) {
     res.sombra = EASE_OUT(clamp01(rel / 180));
     if (esFoto) {
       if (fotoNueva) {
-        // La foto nueva flota con su corte suelto y su sombra propia.
+        // La foto nueva flota con su corte suelto y su sombra propia. El corte
+        // de casa (abajo) queda opaco hasta que el suelto (arriba) está
+        // completo; recién ahí se apaga, sin hueco de cobertura.
         res.casa = 0; res.suelta = 0; res.sombra = 0;
         res.nuevaSuelta = suave(clamp01(rel / 160));
-        res.nueva = 1 - suave(clamp01((rel - 100) / 160));
+        res.nueva = rel <= 160 ? 1 : 1 - suave(clamp01((rel - 160) / 120));
         res.sombraNueva = EASE_OUT(clamp01(rel / 180));
         res.sombraNuevaEscala = 1;
       } else {
         res.suelta = suave(clamp01(rel / 120));
-        res.casa = 1 - suave(clamp01((rel - 80) / 120));
+        res.casa = rel <= 120 ? 1 : 1 - suave(clamp01((rel - 120) / 120));
         res.nueva = 0; res.nuevaSuelta = 0;
         res.sombraNueva = 0; res.sombraNuevaEscala = 1;
       }
     } else if (tieneSuelta) {
       res.suelta = suave(clamp01(rel / 160));
-      res.casa = 1 - suave(clamp01((rel - 100) / 160));
+      res.casa = rel <= 160 ? 1 : 1 - suave(clamp01((rel - 160) / 120));
     } else {
       res.casa = 1;
       res.suelta = 0;
@@ -1336,9 +1237,11 @@ export function estadoCapa(ms, inicio, poses, destino, opciones = {}) {
   est.orden = ordenActual;
   est.z = zDeOrden(ordenActual);
 
+  // La composición (abajo) queda siempre opaca; sólo se desvanece el arte
+  // original (arriba) si venía visible, así nunca se suman dos translucideces.
   const kCruce = EASE_OUT(clamp01(tiempo / CRUCE_PILA));
-  est.original = inicio.original * (1 - kCruce);
-  est.comp = inicio.comp + (1 - inicio.comp) * kCruce;
+  est.comp = 1;
+  est.original = inicio.original > 0 ? clamp01(inicio.original * (1 - kCruce)) : 0;
   const kCapas = EASE_OUT(clamp01(tiempo / PLANOS_OP_DURACION));
   const capasInicio = inicio.capas || capasBase();
   const tFinPila = cambiaOrden ? retrasoPila + STACK_DURACION : (planesMueven ? PLANOS_RESOLVER : 0);
@@ -1390,31 +1293,14 @@ export function estadoCapa(ms, inicio, poses, destino, opciones = {}) {
   const finPilaAbs = cambiaOrden ? retrasoPila + STACK_DURACION : (planesMueven ? PLANOS_RESOLVER : 0);
   const durGesto = duracionGesto(destino, o);
   const gestoEnd = tGestoIni + durGesto;
-  let chipIni;
-  let holdEnd;
-  let fadeEnd;
-  const hayChipNuevo = destino === 'diseno' || gestoAplica;
-  if (hayChipNuevo) {
-    if (destino === 'diseno') {
-      const base = retrasoPila + (cambiaOrden ? 450 : 0);
-      chipIni = Math.max(base, finPilaAbs);
-    } else {
-      chipIni = Math.max(tGestoIni, finPilaAbs);
-    }
-    holdEnd = Math.max(gestoEnd, chipIni) + GES_CHIP.espera;
-    fadeEnd = holdEnd + GES_CHIP.fade;
-  } else {
-    chipIni = 0;
-    holdEnd = 0;
-    fadeEnd = 0;
-  }
   for (const plano of ['estructura', 'contenido']) {
     const fromG = (inicio.gestos && inicio.gestos[plano]) || gestosBase()[plano];
     if (plano === planoDestino && gestoAplica) {
-      // Elegido: el original se funde mientras el plano viaja al frente (o en
-      // la preparación si ya estaba al frente) y debajo queda la placa con el
-      // gesto en su estado inicial; al terminar, los internos están completos
-      // y el original cruza de vuelta cuando los píxeles coinciden.
+      // Elegido: la capa de gesto (encima del original) se funde mientras el
+      // plano viaja al frente (o en la preparación si ya estaba al frente) y
+      // muestra la placa con el gesto en su estado inicial; al terminar, los
+      // internos están completos y la capa de gesto se desvanece cuando los
+      // píxeles coinciden con el original.
       let prepIni;
       let prepFin;
       if (cambiaOrden) {
@@ -1451,8 +1337,6 @@ export function estadoCapa(ms, inicio, poses, destino, opciones = {}) {
       est.gestos[plano] = resolverGestoPlano(plano, fromG, tiempo);
     }
   }
-  est.chipGesto = chipGestoEn(tiempo, inicio.chipGesto, destino, chipIni, gestoEnd, hayChipNuevo);
-
   // ---- Piezas globales (foto, tarjetas, botón, textos de Diseño visual) ----
   const base = retrasoPila + (cambiaOrden ? 450 : 0);
   for (const p of PIEZAS) {
@@ -1525,17 +1409,15 @@ export function estadoCapa(ms, inicio, poses, destino, opciones = {}) {
   est.mensaje.s = inicio.mensaje.s + (inicio.mensaje.s * 0.96 - inicio.mensaje.s) * kSal;
 
   // Cuadro quieto dentro de la selección: sin movimiento de pila/gesto ni
-  // fundidos de chip (se permite el levante por hover).
-  if (!hayChipNuevo) {
-    const prevChipO = inicio.chipGesto && inicio.chipGesto.o > 0 ? GES_CHIP.salida : 0;
-    const desde = Math.max(finPilaAbs, OTROS_DURACION, SALIDA_DURACION, CRUCE_PILA, prevChipO);
-    est.quieto = tiempo >= desde;
-  } else {
-    est.quieto = tiempo >= finPilaAbs
-      && tiempo >= gestoEnd
-      && tiempo >= chipIni + GES_CHIP.aparece
-      && (tiempo <= holdEnd || tiempo >= fadeEnd);
-  }
+  // transiciones pendientes (se permite el levante por hover).
+  const quietoDesde = Math.max(
+    finPilaAbs,
+    gestoAplica ? gestoEnd : 0,
+    OTROS_DURACION,
+    SALIDA_DURACION,
+    CRUCE_PILA,
+  );
+  est.quieto = tiempo >= quietoDesde;
   return est;
 }
 
@@ -1559,8 +1441,8 @@ export function estadoRetorno(ms, inicio, poses, opciones = {}) {
   est.pila = true;
 
   const kCruce = EASE_OUT(clamp01(tiempo / 180));
-  est.original = inicio.original * (1 - kCruce);
-  est.comp = inicio.comp + (1 - inicio.comp) * kCruce;
+  est.comp = 1;
+  est.original = inicio.original > 0 ? clamp01(inicio.original * (1 - kCruce)) : 0;
   const capasInicio = inicio.capas || capasBase();
   const creceIniRetorno = DURACION_RETORNO - GUIA_RIEL.crecimiento;
   for (const c of CAPAS) {
@@ -1617,8 +1499,8 @@ export function estadoRetorno(ms, inicio, poses, opciones = {}) {
     q.nr = lerp(from.nr, h.nr, ev);
   }
 
-  // Gestos: los internos se completan rápido y el original (encima) vuelve
-  // cuando ya coinciden; nunca queda un plano a medio dibujar.
+  // Gestos: los internos se completan rápido y la capa de gesto (encima) se
+  // desvanece cuando ya coinciden; nunca queda un plano a medio dibujar.
   const evG = EASE_OUT(clamp01(tiempo / GES_RESOLVER));
   const kOrigG = suave(clamp01((tiempo - GES_FUNDIDO_INI) / GES_FUNDIDO_DUR));
   const restGestos = gestosBase();
@@ -1657,11 +1539,6 @@ export function estadoRetorno(ms, inicio, poses, opciones = {}) {
       destG.placaY = clamp01(lerp(fromG.placaY || 0, 0, evG));
     }
   }
-  const prevChip = inicio.chipGesto || { capa: null, o: 0 };
-  const kChip = suave(clamp01(tiempo / GES_CHIP.salida));
-  const chipO = prevChip.capa ? clamp01(prevChip.o) * (1 - kChip) : 0;
-  est.chipGesto = chipO > 0.001 ? { capa: prevChip.capa, o: chipO } : { capa: null, o: 0 };
-
   const kSal = EASE_OUT(clamp01(tiempo / SALIDA_DURACION));
   const d = deltaTarjeta(opciones);
   est.quad = inicio.quad * (1 - kSal);
@@ -1681,34 +1558,6 @@ export function reanudarEn(fotoNueva, tiempoBase) {
   if (!fotoNueva) return { beat: TIEMPOS.armado, fin: false };
   if (Number(tiempoBase) < TIEMPOS.mensaje) return { beat: TIEMPOS.mensaje, fin: false };
   return { beat: DURACION_CICLO, fin: true };
-}
-
-// Fundido previo al arranque de la pasada (espera de imágenes / vuelta de
-// movimiento reducido): del arte completo en reposo al vacío de t = 0.
-export function estadoArranque(ms, poses, opciones = {}) {
-  const tiempo = Math.max(0, Number(ms) || 0);
-  const est = estadoReposo(poses, opciones);
-  est.fase = 'arranque';
-  est.reposo = false;
-  if (tiempo >= DURACION_ARRANQUE) {
-    est.original = 0;
-    est.comp = 0;
-    est.planos.estructura.o = 0;
-    est.planos.contenido.o = 0;
-    est.capas.estructura = { o: 0, guia: 0 };
-    est.capas.contenido = { o: 0, guia: 0 };
-    est.capas.diseno = { o: 0, guia: 0 };
-    return est;
-  }
-  const apaga = 1 - EASE_OUT(clamp01(tiempo / 320));
-  est.original = 1 - EASE_OUT(clamp01(tiempo / 160));
-  est.comp = apaga;
-  est.planos.estructura.o = apaga;
-  est.planos.contenido.o = apaga;
-  est.capas.estructura = { o: apaga, guia: apaga };
-  est.capas.contenido = { o: apaga, guia: apaga };
-  est.capas.diseno = { o: apaga, guia: apaga };
-  return est;
 }
 
 // Opacidad efectiva de cada plano: solo la placa (y las piezas, que llevan su
@@ -1767,7 +1616,6 @@ const CLASE_PIEZA = {
 };
 const CLASE_CAPA = { diseno: 'hero-capas-capa--diseno', contenido: 'hero-capas-capa--contenido', estructura: 'hero-capas-capa--estructura' };
 const NOMBRES_CAPA = { diseno: 'Diseño visual', contenido: 'Contenido', estructura: 'Estructura' };
-const CHIP_TEXTO = { estructura: 'Primero, el orden', contenido: 'Tus textos y fotos', diseno: 'Tu marca, a color' };
 const IMAGENES_GESTO = {
   estructura: ['estructura-placa.webp', 'estructura-lineas.webp'],
   contenido: [
@@ -1844,9 +1692,45 @@ function decodificar(imagenes, tiempoMax) {
   ]);
 }
 
+// Retira la marca de espera de <head> y cancela su timeout de seguridad en el
+// mismo cuadro en que el módulo ya escribió el estado que corresponde mostrar.
+function tomarControlInicial() {
+  if (typeof document === 'undefined') return;
+  if (window.__heroCapasCancelarInicial) window.__heroCapasCancelarInicial();
+  else document.documentElement.removeAttribute('data-hero-capas');
+}
+
+// Vuelve al arte original completo con los controles ocultos (sin JS/caída).
+function restaurarArteCompleto() {
+  tomarControlInicial();
+  const escenario = document.querySelector('.hero-capas');
+  if (escenario) {
+    escenario.removeAttribute('data-prototipo');
+    escenario.removeAttribute('data-pose');
+    escenario.setAttribute('data-moment', 'rest');
+  }
+  document.querySelectorAll('.hero-capas-capas, .hero-capas-controles').forEach((n) => {
+    n.hidden = true;
+  });
+}
+
 function iniciar() {
   const escenario = document.querySelector('.hero-capas');
-  if (!escenario) return;
+  if (!escenario) {
+    tomarControlInicial();
+    return;
+  }
+  // Si el timeout de seguridad ya mostró el arte completo (el módulo llegó
+  // tarde), no se toma el escenario ni se pinta el vacío de t = 0.
+  const marcaInicial = window.__heroCapasInicial;
+  if (marcaInicial && marcaInicial.expirado) return;
+  if (marcaInicial) {
+    if (marcaInicial.timer) {
+      window.clearTimeout(marcaInicial.timer);
+      marcaInicial.timer = 0;
+    }
+    marcaInicial.pendiente = false;
+  }
   const marco = escenario.closest('.hero-capas-marco');
   const capasWrap = document.querySelector('.hero-capas-capas');
   const controles = document.querySelector('.hero-capas-controles');
@@ -1861,16 +1745,15 @@ function iniciar() {
   const planosEl = {};
   for (const plano of PLANOS) {
     const el = escenario.querySelector('.hero-capas-plano--' + plano);
-    if (!el) return;
+    if (!el) {
+      tomarControlInicial();
+      return;
+    }
     planosEl[plano] = {
       el,
       original: el.querySelector('.hero-capas-plano__original'),
     };
   }
-  const chipsGesto = {};
-  for (const capa of CAPAS) chipsGesto[capa] = escenario.querySelector('.hero-capas-chip--gesto.hero-capas-chip--' + capa);
-  const guiaChipSvg = escenario.querySelector('.hero-capas-gesto-guia');
-  const guiaChipLine = guiaChipSvg ? guiaChipSvg.querySelector('line') : null;
   const gestoEstEl = escenario.querySelector('.hero-capas-gesto--estructura');
   const placaEstEl = escenario.querySelector('.hero-capas-gesto--estructura .hero-capas-gesto__placa');
   const trazosSvgEl = escenario.querySelector('.hero-capas-gesto__trazos');
@@ -1878,10 +1761,14 @@ function iniciar() {
   const caminosEst = Array.from(escenario.querySelectorAll('.hero-capas-gesto__trazos path[data-trazo]')).map((el) => ({ id: el.getAttribute('data-trazo'), el }));
   const gestoContEl = escenario.querySelector('.hero-capas-gesto--contenido');
   const placaContEl = escenario.querySelector('.hero-capas-gesto--contenido .hero-capas-gesto__placa');
+  const gestoEls = { estructura: gestoEstEl, contenido: gestoContEl };
   const gpiezas = {};
   for (const k of CONTENIDO_GEOM.piezasOrden) {
     const el = escenario.querySelector('.hero-capas-gpieza--' + k);
-    if (!el) return;
+    if (!el) {
+      tomarControlInicial();
+      return;
+    }
     const g = CONTENIDO_GEOM.piezas[k];
     el.style.left = g.x + '%';
     el.style.top = g.y + '%';
@@ -1897,7 +1784,10 @@ function iniciar() {
   const gtextos = {};
   for (const k of CONTENIDO_GEOM.textosOrden) {
     const el = escenario.querySelector('.hero-capas-gtexto--' + k);
-    if (!el) return;
+    if (!el) {
+      tomarControlInicial();
+      return;
+    }
     const g = CONTENIDO_GEOM.textos[k];
     el.style.left = g.x + '%';
     el.style.top = g.y + '%';
@@ -1909,7 +1799,10 @@ function iniciar() {
   const imgs = {};
   for (const p of PIEZAS) {
     const el = escenario.querySelector('.' + CLASE_PIEZA[p]);
-    if (!el) return;
+    if (!el) {
+      tomarControlInicial();
+      return;
+    }
     piezasEl[p] = el;
     if (p === 'foto') {
       imgs[p] = {
@@ -2000,41 +1893,6 @@ function iniciar() {
     return true;
   }
 
-  // Ancla común de los chips de gesto: se miden una vez por layout (las tres
-  // cajas reales) y se calcula el mismo left/top para las tres capas, arriba
-  // del arte más alto bajo el ancho del chip. Fuera del bucle de animación.
-  const chipsMedidas = {};
-  let chipAncla = null;
-  function medirChips() {
-    const ancho = escenario.clientWidth;
-    if (!ancho) return false;
-    let maxW = 0;
-    let maxH = 0;
-    for (const capa of CAPAS) {
-      const el = chipsGesto[capa];
-      if (!el) continue;
-      const w = el.offsetWidth;
-      const h = el.offsetHeight;
-      chipsMedidas[capa] = { w, h };
-      if (w > maxW) maxW = w;
-      if (h > maxH) maxH = h;
-    }
-    if (!maxW || !maxH) return false;
-    const ancla = anclaChipGesto(ancho, maxW, maxH);
-    const clave = `${redondear(ancla.xPct, 3)}|${redondear(ancla.yPct, 3)}|${ancho}`;
-    if (chipAncla && chipAncla.clave === clave) return false;
-    chipAncla = { ...ancla, clave, ancho };
-    const left = `${redondear((ancla.xPct / 100) * ancho, 2)}px`;
-    const top = `${redondear((ancla.yPct / 100) * ancho, 2)}px`;
-    for (const capa of CAPAS) {
-      const el = chipsGesto[capa];
-      if (!el) continue;
-      el.style.left = left;
-      el.style.top = top;
-    }
-    return true;
-  }
-
   function esCelular(ancho) {
     return ancho < 560;
   }
@@ -2047,9 +1905,11 @@ function iniciar() {
   esMovil = esCelular(marco ? marco.getBoundingClientRect().width : Infinity);
   let poses = leerPoses();
   medirTarjeta();
-  medirChips();
 
   const todasLasImagenes = Array.from(escenario.querySelectorAll('img'));
+  for (const img of todasLasImagenes) {
+    if (img.getAttribute('src')) marcarCuandoLista(img);
+  }
 
   function visibleAhora() {
     const rect = escenario.getBoundingClientRect();
@@ -2066,11 +1926,9 @@ function iniciar() {
     pausado: false,
     seleccion: null,
     retorno: null,
-    arranque: null,
     terminado: false,
     capaActual: null,
     capaReducida: null,
-    chipReducido: null,
     congelado: false,
     gestosListos: { estructura: false, contenido: false, diseno: true },
     oculto: 'IntersectionObserver' in window ? !visibleAhora() : false,
@@ -2150,12 +2008,23 @@ function iniciar() {
       fijar(el, 'transform', `translate(${cqwCss(v.x)}, ${cqwCss(v.y)}) scale(${redondear(v.s, 4)})`);
       fijar(el, 'opacity', opacidadCss(opacidadVisiblePlano(estado, plano)));
       fijar(el, 'z', String(estado.z[plano] || Z_BASE[plano]));
-      const g = estado.gestos[plano];
-      const origOp = g ? clamp01(g.original) : 1;
-      if (ref.original) fijar(ref.original, 'opacity', opacidadCss(origOp));
+      // La imagen original del plano queda siempre opaca como base y como
+      // fuente única de la sombra de plano; la capa de gesto (encima) es la
+      // que se funde con opacidad 1 - original.
+      if (ref.original) fijar(ref.original, 'opacity', '1');
+      if (plano === 'estructura' || plano === 'contenido') {
+        const gestoEl = gestoEls[plano];
+        if (gestoEl) {
+          const g = estado.gestos[plano];
+          const capaOp = clamp01(1 - (g ? g.original : 1));
+          const mostrar = capaOp > 0.0005 && app.gestosListos[plano] === true;
+          fijar(gestoEl, 'opacity', opacidadCss(capaOp));
+          fijar(gestoEl, 'visibility', mostrar ? 'visible' : 'hidden');
+        }
+      }
     }
-    // Capas de gesto (viven dentro de su plano): siempre se escriben; la
-    // imagen original del plano, encima, las cubre fuera del gesto.
+    // Capas de gesto (viven dentro de su plano): sólo visibles mientras el
+    // gesto de esa capa está en curso y sus imágenes están decodificadas.
     const gE = estado.gestos.estructura;
     fijar(placaEstEl, 'opacity', '1');
     fijar(trazosSvgEl, 'opacity', '1');
@@ -2232,34 +2101,6 @@ function iniciar() {
     fijar(quadEl, 'opacity', opacidadCss(estado.quad * estado.comp));
     fijar(chipFotoEl, 'opacity', opacidadCss(estado.chip.o * estado.comp));
     fijar(chipFotoEl, 'transform', `translateY(-50%) scale(${redondear(estado.chip.s, 4)})`);
-    let capaChip = null;
-    let chipOActivo = 0;
-    for (const capa of CAPAS) {
-      let chipO = 0;
-      if (app.modo === 'reducido' && app.chipReducido) chipO = app.chipReducido === capa ? 1 : 0;
-      else if (estado.chipGesto && estado.chipGesto.capa === capa) chipO = clamp01(estado.chipGesto.o);
-      fijar(chipsGesto[capa], 'opacity', opacidadCss(chipO));
-      if (chipO > chipOActivo) {
-        chipOActivo = chipO;
-        capaChip = capa;
-      }
-    }
-    // Guía de 1 px (color de acción) desde el chip hasta el borde del plano:
-    // nace en el chip, crece con su opacidad y se desvanece con él.
-    if (guiaChipLine) {
-      const medida = capaChip ? chipsMedidas[capaChip] : null;
-      if (capaChip && chipOActivo > 0.001 && chipAncla && medida) {
-        const g = guiaChipGesto(capaChip, chipAncla.ancho, chipAncla, medida.w, medida.h);
-        const p = clamp01(chipOActivo);
-        fijar(guiaChipLine, 'x1', String(redondear(g.x1, 3)));
-        fijar(guiaChipLine, 'y1', String(redondear(g.y1, 3)));
-        fijar(guiaChipLine, 'x2', String(redondear(g.x1 + (g.x2 - g.x1) * p, 3)));
-        fijar(guiaChipLine, 'y2', String(redondear(g.y1 + (g.y2 - g.y1) * p, 3)));
-        fijar(guiaChipLine, 'opacity', opacidadCss(chipOActivo));
-      } else {
-        fijar(guiaChipLine, 'opacity', '0');
-      }
-    }
     fijar(msgEl, 'opacity', opacidadCss(estado.mensaje.o * estado.comp));
     fijar(msgEl, 'transform', `translate(${cqwCss(estado.mensaje.x)}, ${cqwCss(estado.mensaje.y)}) scale(${redondear(estado.mensaje.s, 4)})`);
 
@@ -2304,7 +2145,7 @@ function iniciar() {
     if (app.modo === 'fin') return { oculto: true };
     if (app.terminado) return { oculto: true }; // después del reposo final no hay «Reanudar»
     if (app.modo === 'capas' || app.modo === 'retorno') return { texto: 'Reanudar', icono: 'reanudar' };
-    if ((app.modo === 'auto' || app.modo === 'arranque') && app.pausado) return { texto: 'Reanudar', icono: 'reanudar' };
+    if (app.modo === 'auto' && app.pausado) return { texto: 'Reanudar', icono: 'reanudar' };
     return { texto: 'Pausar', icono: 'pausar' };
   }
 
@@ -2314,9 +2155,7 @@ function iniciar() {
       case 'reducido':
         return app.capaReducida ? estadoObjetivoCapa(poses, app.capaReducida, o) : estadoReposo(poses, o);
       case 'cargando':
-        return estadoReposo(poses, o);
-      case 'arranque':
-        return estadoArranque(app.arranque ? app.arranque.ms : 0, poses, o);
+        return estadoEn(0, poses, o);
       case 'capas': {
         const s = app.seleccion;
         if (!s) return estadoReposo(poses, o);
@@ -2383,7 +2222,7 @@ function iniciar() {
       if (app.seleccion && app.seleccion.reposo) return true;
       if (estado && estado.quieto === true) return true;
     }
-    if ((app.modo === 'auto' || app.modo === 'arranque') && app.pausado) return esEstadoQuieto(estado, poses, opciones());
+    if (app.modo === 'auto' && app.pausado) return esEstadoQuieto(estado, poses, opciones());
     return false;
   }
 
@@ -2405,7 +2244,7 @@ function iniciar() {
   function debeCorrer() {
     if (app.congelado) return false;
     if (app.modo === 'reducido' || app.modo === 'fin' || app.modo === 'cargando') return false;
-    if ((app.modo === 'auto' || app.modo === 'arranque') && app.pausado) return false;
+    if (app.modo === 'auto' && app.pausado) return false;
     if (app.modo === 'capas' && app.seleccion && app.seleccion.reposo) return false;
     if (app.oculto || document.hidden) return false;
     return true;
@@ -2446,14 +2285,7 @@ function iniciar() {
     }
     const dt = ultimoTs === null ? 0 : limitarDelta(ts - ultimoTs);
     ultimoTs = ts;
-    if (app.modo === 'arranque' && app.arranque) {
-      app.arranque.ms = Math.min(DURACION_ARRANQUE, app.arranque.ms + dt);
-      if (app.arranque.ms >= DURACION_ARRANQUE) {
-        app.modo = 'auto';
-        app.tiempo = 0;
-        app.arranque = null;
-      }
-    } else if (app.modo === 'auto') {
+    if (app.modo === 'auto') {
       app.tiempo = Math.min(DURACION_CICLO, app.tiempo + dt);
       if (app.tiempo >= DURACION_CICLO) {
         app.modo = 'fin';
@@ -2488,35 +2320,49 @@ function iniciar() {
 
   // ---------- Anuncio solo en selección manual ----------
   let anuncioTimer = 0;
-  function anunciarCapa(destino, conChip = true) {
+  function anunciarCapa(destino) {
     if (!anuncio) return;
     window.clearTimeout(anuncioTimer);
     anuncio.textContent = '';
-    const frase = `Capa ${NOMBRES_CAPA[destino]} seleccionada.${conChip ? ' ' + CHIP_TEXTO[destino] + '.' : ''} La animación se detuvo.`;
+    const frase = `Capa ${NOMBRES_CAPA[destino]} seleccionada. La animación se detuvo.`;
     anuncioTimer = window.setTimeout(() => { anuncio.textContent = frase; }, 40);
   }
 
-  // Chip estático en movimiento reducido: mismo tiempo, sin animación.
-  let timerChipReducido = 0;
-  function mostrarChipReducido(capa) {
-    window.clearTimeout(timerChipReducido);
-    app.chipReducido = capa;
-    const ms = duracionGesto(capa, opciones()) + GES_CHIP.espera;
-    timerChipReducido = window.setTimeout(() => {
-      app.chipReducido = null;
-      render();
-    }, ms);
-  }
-  function limpiarChipReducido() {
-    window.clearTimeout(timerChipReducido);
-    app.chipReducido = null;
+  // Toda imagen del escenario queda oculta por CSS hasta que exista, cargue y
+  // se decodifique (data-lista); una imagen fallida queda oculta para siempre.
+  function marcarCuandoLista(img) {
+    if (!img || img.dataset.lista !== undefined || img.dataset.error !== undefined) return;
+    const marcar = () => {
+      if (!img.naturalWidth) {
+        img.dataset.error = '';
+        return;
+      }
+      if (typeof img.decode === 'function') {
+        img.decode().then(() => { img.dataset.lista = ''; }, () => { img.dataset.error = ''; });
+      } else {
+        img.dataset.lista = '';
+      }
+    };
+    img.addEventListener('error', () => {
+      delete img.dataset.lista;
+      img.dataset.error = '';
+    }, { once: true });
+    if (img.complete) {
+      if (img.naturalWidth > 0) marcar();
+      else img.dataset.error = '';
+    } else {
+      img.addEventListener('load', marcar, { once: true });
+    }
   }
 
   // Carga diferida de las imágenes de los gestos (después del primer pintado).
   let gestosCargados = false;
   let timerCargaGestos = 0;
   function asignarFuentesGesto() {
-    for (const el of escenario.querySelectorAll('.hero-capas-gesto img[data-src]')) el.src = el.dataset.src;
+    for (const el of escenario.querySelectorAll('.hero-capas-gesto img[data-src]')) {
+      if (!el.getAttribute('src')) el.src = el.dataset.src;
+      marcarCuandoLista(el);
+    }
     for (const im of escenario.querySelectorAll('.hero-capas-gesto image[data-href]')) im.setAttribute('href', im.dataset.href);
   }
   function precargarUrl(archivo) {
@@ -2582,9 +2428,8 @@ function iniciar() {
     if (app.modo === 'reducido') {
       app.capaReducida = destino;
       app.capaActual = destino;
-      mostrarChipReducido(destino);
       render();
-      if (manual) anunciarCapa(destino, true);
+      if (manual) anunciarCapa(destino);
       return;
     }
     if (app.modo === 'cargando') return;
@@ -2601,14 +2446,14 @@ function iniciar() {
       app.modo = 'capas';
       app.seleccion = { inicio: actual, destino, ms: 0, duracion: 0, reposo: true, gestoDisponible: disponible };
       render();
-      if (manual) anunciarCapa(destino, false);
+      if (manual) anunciarCapa(destino);
       sincronizarReloj();
       return;
     }
     app.modo = 'capas';
     app.seleccion = { inicio: actual, destino, ms: 0, duracion, reposo: false, gestoDisponible: disponible };
     render();
-    if (manual) anunciarCapa(destino, disponible);
+    if (manual) anunciarCapa(destino);
     sincronizarReloj();
   }
 
@@ -2620,30 +2465,10 @@ function iniciar() {
     app.seleccion = null;
     app.capaActual = null;
     app.congelado = false;
-    limpiarChipReducido();
     app.retorno = { inicio: actual, ms: 0, beat: paso.beat, fin: paso.fin };
     app.pausado = false;
     render();
     sincronizarReloj();
-  }
-
-  // Arranque de la pasada única (después de esperar las imágenes o al volver
-  // de movimiento reducido): funde el arte en reposo y sigue con la entrada.
-  function iniciarArranque() {
-    app.modo = 'arranque';
-    app.arranque = { ms: 0 };
-    app.tiempo = 0;
-    app.tiempoBase = 0;
-    app.pausado = false;
-    app.seleccion = null;
-    app.retorno = null;
-    app.capaActual = null;
-    app.terminado = false;
-    app.congelado = false;
-    limpiarChipReducido();
-    render();
-    sincronizarReloj();
-    programarCargaGestos();
   }
 
   // ---------- Controles ----------
@@ -2659,7 +2484,7 @@ function iniciar() {
         reanudarCiclo();
         return;
       }
-      if (app.modo === 'auto' || app.modo === 'arranque') {
+      if (app.modo === 'auto') {
         app.pausado = !app.pausado;
         render();
         sincronizarReloj();
@@ -2748,13 +2573,11 @@ function iniciar() {
     observadorTamano.observe(marco);
     // Cualquier cambio de ancho del marco mueve el centro de la tarjeta en cqw.
     const observadorAncho = new ResizeObserver(() => {
-      let cambio = medirTarjeta();
-      if (medirChips()) cambio = true;
+      const cambio = medirTarjeta();
       if (cambio && !corriendo) render();
     });
     observadorAncho.observe(marco);
     if (msgEl) observadorAncho.observe(msgEl);
-    for (const capa of CAPAS) if (chipsGesto[capa]) observadorAncho.observe(chipsGesto[capa]);
   }
 
   // ---------- Movimiento reducido ----------
@@ -2773,21 +2596,28 @@ function iniciar() {
       app.congelado = false;
       app.seleccion = null;
       app.retorno = null;
-      app.arranque = null;
-      if (capa) mostrarChipReducido(capa);
-      else limpiarChipReducido();
       render();
+      tomarControlInicial();
       return;
     }
     if (app.modo === 'reducido') {
       app.capaReducida = null;
       app.capaActual = null;
-      limpiarChipReducido();
-      iniciarArranque();
+      app.modo = 'auto';
+      app.tiempo = 0;
+      app.tiempoBase = 0;
+      app.pausado = false;
+      app.seleccion = null;
+      app.retorno = null;
+      app.terminado = false;
+      app.congelado = false;
+      render();
+      sincronizarReloj();
+      programarCargaGestos();
     }
   }
 
-  // ---------- Arranque ----------
+  // ---------- Inicio y parámetros de URL ----------
   const parametros = new URLSearchParams(window.location.search);
   const valorT = parametros.get('t');
   const tiempoPedido = valorT !== null && valorT.trim() !== '' ? Number(valorT) : NaN;
@@ -2802,6 +2632,7 @@ function iniciar() {
     app.capaReducida = capaInicial;
     app.capaActual = capaInicial;
     render();
+    tomarControlInicial();
   } else if (capaInicial) {
     const o = opciones();
     app.modo = 'capas';
@@ -2830,6 +2661,7 @@ function iniciar() {
       };
     }
     render();
+    tomarControlInicial();
     if (!congelarGesto) programarCargaGestos();
   } else if (Number.isFinite(tiempoPedido)) {
     app.tiempo = Math.min(Math.max(tiempoPedido, 0), DURACION_CICLO);
@@ -2843,17 +2675,31 @@ function iniciar() {
       app.pausado = true;
     }
     render();
+    tomarControlInicial();
     programarCargaGestos();
   } else {
     app.modo = 'cargando';
-    render();
+    // La marca de <head> sigue ocultando el arte mientras se decodifican las
+    // imágenes; recién cuando están listas se escribe t = 0 y se retira la
+    // marca en el mismo cuadro, arrancando la entrada directo en t = 0.
     decodificar(todasLasImagenes, 1200).then(() => {
-      if (app.modo !== 'cargando') return;
-      if (mqlReduccion.matches) {
-        aplicarReduccion();
-        return;
+      try {
+        if (app.modo !== 'cargando') return;
+        if (mqlReduccion.matches) {
+          aplicarReduccion();
+          return;
+        }
+        app.modo = 'auto';
+        app.tiempo = 0;
+        app.tiempoBase = 0;
+        app.pausado = false;
+        render();
+        tomarControlInicial();
+        sincronizarReloj();
+        programarCargaGestos();
+      } catch {
+        restaurarArteCompleto();
       }
-      iniciarArranque();
     });
   }
 
@@ -2871,15 +2717,7 @@ if (typeof document !== 'undefined') {
     } catch {
       // Ante cualquier fallo, el hero vuelve al arte original completo con los
       // controles ocultos (el HTML ya trae data-moment="rest" y hidden).
-      const escenario = document.querySelector('.hero-capas');
-      if (escenario) {
-        escenario.removeAttribute('data-prototipo');
-        escenario.removeAttribute('data-pose');
-        escenario.setAttribute('data-moment', 'rest');
-      }
-      document.querySelectorAll('.hero-capas-capas, .hero-capas-controles').forEach((n) => {
-        n.hidden = true;
-      });
+      restaurarArteCompleto();
     }
   };
   if (document.readyState === 'loading') {
