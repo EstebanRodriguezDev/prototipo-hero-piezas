@@ -843,23 +843,23 @@ html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas-controles[hidd
   pointer-events: none;
 }
 
+.hero-capas-prototipo .hero-capas-guias-escritorio .hero-capas-guias-svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+}
+
 .hero-capas-prototipo .hero-capas-guias-escritorio .hero-capas-capa__guia {
-  position: absolute;
-  inset-inline-end: calc(22.3333cqw - var(--rw-border-thin));
-  inset-block-start: calc(var(--centro) - 0.5px);
-  inline-size: calc(100cqw - 22.3333cqw - var(--guia));
-  block-size: 1px;
-  background: var(--rw-color-border-control);
-  transform-origin: right center;
+  fill: none;
+  stroke: var(--rw-color-border-control);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
   pointer-events: none;
 }
 
-.hero-capas-guias-escritorio .hero-capas-guia--diseno { --centro: 27.8333cqw; --guia: 69.8333cqw; }
-.hero-capas-guias-escritorio .hero-capas-guia--contenido { --centro: 42.3333cqw; --guia: 72.3333cqw; }
-.hero-capas-guias-escritorio .hero-capas-guia--estructura { --centro: 54.8333cqw; --guia: 75.3333cqw; }
-
 .hero-capas-prototipo .hero-capas-guias-escritorio .hero-capas-capa__guia[data-presionada="true"] {
-  background: var(--rw-color-action);
+  stroke: var(--rw-color-action);
 }
 
 .hero-capas-prototipo .hero-capas-capa[aria-pressed="true"] {
@@ -1037,6 +1037,7 @@ html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas-controles[hidd
 .hero-capas-prototipo .hero-capas-gtexto {
   position: absolute;
   display: block;
+  z-index: 10;
   transform-origin: center;
 }
 
@@ -1067,6 +1068,10 @@ html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas-controles[hidd
   }
 
   .hero-capas-prototipo .hero-capas {
+    --guia-movil-left: calc(5.3cqw - 8px);
+    --guia-movil-top: 4cqw;
+    --guia-movil-ancho: calc(83.8cqw + 16px);
+    --guia-movil-alto: calc(81cqw + 38px);
     position: absolute;
     inset: auto;
     inset-block-start: calc(var(--w) * -0.04);
@@ -1075,16 +1080,23 @@ html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas-controles[hidd
     block-size: var(--w);
   }
 
+  /* Nombres y líneas comparten exactamente el mismo origen y tamaño dentro del
+     lienzo (cqw del lienzo = W/100): el origen coincide con el del escenario
+     (0,0) y el tamaño con V × H en todos los anchos. */
+  .hero-capas-prototipo .hero-capas-capas,
+  .hero-capas-prototipo .hero-capas-guia-movil {
+    position: absolute;
+    inset: auto;
+    inset-inline-start: var(--guia-movil-left);
+    inset-block-start: var(--guia-movil-top);
+    inline-size: var(--guia-movil-ancho);
+    block-size: var(--guia-movil-alto);
+  }
+
   /* Nombres: cajas de 96 × 32 (golpe de 44 vía ::after) sobre el escenario;
      las líneas van en un solo SVG y las posiciones las escribe el motor. */
   .hero-capas-prototipo .hero-capas-capas {
-    position: absolute;
-    inset: auto;
-    inset-inline-start: calc(var(--w) * 0.053 - 8px);
-    inset-block-start: calc(var(--w) * 0.04);
     display: block;
-    inline-size: var(--v);
-    block-size: calc(var(--w) * 0.81 + 38px);
     margin: 0;
     pointer-events: none;
     z-index: 10;
@@ -1124,12 +1136,6 @@ html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas-controles[hidd
      planos y por debajo de piezas/foto suelta, contorno, chip y mensaje. */
   .hero-capas-prototipo .hero-capas-guia-movil {
     display: block;
-    position: absolute;
-    inset: auto;
-    inset-inline-start: calc(5.3cqw - 8px);
-    inset-block-start: 4cqw;
-    inline-size: calc(83.8cqw + 16px);
-    block-size: calc(81cqw + 38px);
     overflow: visible;
     pointer-events: none;
     z-index: 0;
@@ -1160,8 +1166,6 @@ html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas-controles[hidd
     vector-effect: non-scaling-stroke;
     stroke-linecap: round;
     stroke-linejoin: round;
-    stroke-dasharray: 1;
-    stroke-dashoffset: 1;
   }
 
   .hero-capas-prototipo .hero-capas-guia-movil path[data-seleccionada="true"] {

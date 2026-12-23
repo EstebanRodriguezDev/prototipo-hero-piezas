@@ -51,8 +51,8 @@
   <link rel="stylesheet" href="assets/css/sections.css">
   <link rel="stylesheet" href="assets/css/utilities.css">
   <link rel="stylesheet" href="assets/css/motion.css">
-  <link rel="stylesheet" href="design/hero-capas/hero-capas.css?v=1798059336">
-  <script type="module" src="design/hero-capas/hero-capas.js?v=1798059336"
+  <link rel="stylesheet" href="design/hero-capas/hero-capas.css?v=1798063446">
+  <script type="module" src="design/hero-capas/hero-capas.js?v=1798063446"
     onerror="(() => { const raiz = document.documentElement; if (window.__heroCapasCancelarInicial) window.__heroCapasCancelarInicial(); else raiz.removeAttribute('data-hero-capas'); const restaurar = () => { const escenario = document.querySelector('.hero-capas'); if (escenario) { escenario.removeAttribute('data-prototipo'); escenario.removeAttribute('data-pose'); escenario.setAttribute('data-moment', 'rest'); } document.querySelectorAll('.hero-capas-capas, .hero-capas-controles, .hero-capas-guias-escritorio').forEach((nodo) => { nodo.hidden = true; }); }; if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', restaurar, { once: true }); else restaurar(); })()"></script>
 </head>
 
@@ -197,7 +197,7 @@
                     <picture><source media="(max-width: 607.98px)" srcset="design/hero-capas/img/m/texto.webp"><img class="hero-capas-pieza__casa" src="design/hero-capas/img/texto.webp" width="379" height="184" alt="" loading="eager" decoding="async"></picture>
                   </div>
                 </div>
-                <svg class="hero-capas-guia-movil" aria-hidden="true" focusable="false"><path data-guia-capa="diseno" pathLength="1"></path><path data-guia-capa="contenido" pathLength="1"></path><path data-guia-capa="estructura" pathLength="1"></path></svg>
+                <svg class="hero-capas-guia-movil" aria-hidden="true" focusable="false"><path data-guia-capa="diseno"></path><path data-guia-capa="contenido"></path><path data-guia-capa="estructura"></path></svg>
                 <svg class="hero-capas-quad" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
                   <polygon class="hero-capas-quad__area" points="59.949,15.407 69.307,23.319 49.894,31.798 40.672,23.907" vector-effect="non-scaling-stroke"></polygon>
                   <line class="hero-capas-quad__guia" x1="69.307" y1="23.319" x2="79.2" y2="24" vector-effect="non-scaling-stroke"></line>
@@ -209,9 +209,11 @@
                   <p class="hero-capas-mensaje__texto">«Hola, vi los destinos y me gustó el Lago. ¿Tienen lugar para dos?»</p>
                 </div>
                 <div class="hero-capas-guias-escritorio" aria-hidden="true" hidden>
-                  <span class="hero-capas-capa__guia hero-capas-guia--diseno"></span>
-                  <span class="hero-capas-capa__guia hero-capas-guia--contenido"></span>
-                  <span class="hero-capas-capa__guia hero-capas-guia--estructura"></span>
+                  <svg class="hero-capas-guias-svg" viewBox="0 0 100 90" preserveAspectRatio="none" focusable="false">
+                    <line class="hero-capas-capa__guia hero-capas-guia--diseno" x1="77.6667" y1="27.8333" x2="70.0917" y2="27.8333"></line>
+                    <line class="hero-capas-capa__guia hero-capas-guia--contenido" x1="77.6667" y1="42.3333" x2="72.2854" y2="42.3333"></line>
+                    <line class="hero-capas-capa__guia hero-capas-guia--estructura" x1="77.6667" y1="54.8333" x2="75.2667" y2="54.8333"></line>
+                  </svg>
                 </div>
                 <div class="hero-capas-capas" role="group" aria-label="Capas" hidden>
                   <button class="hero-capas-capa hero-capas-capa--diseno" type="button" aria-pressed="false">Diseño visual</button>

@@ -32,6 +32,88 @@ const CAMPOS_PIEZA = [
   'sx', 'sy', 'ss', 'sr', 'nx', 'ny', 'ns', 'nr',
 ];
 
+// Orden de pintura de las piezas dentro del grupo (el z de .hero-capas-piezas
+// no se toca): una pieza levantada sobre su caja se promueve por encima de las
+// sentadas; entre levantadas, más altura pinta arriba; a igual altura manda el
+// orden base. Al volver a su caja recupera su z base. Así la sombra de la
+// pieza levantada (hija de la pieza) también queda por encima de sus vecinas.
+export const PIEZA_Z_BASE = {
+  foto: 1,
+  'tarjeta-montana': 2,
+  'tarjeta-lago': 3,
+  'tarjeta-bosque': 4,
+  boton: 5,
+  encabezado: 6,
+  titulo: 7,
+  texto: 8,
+};
+export const PIEZA_Z_GESTO_BASE = {
+  'c-foto': 1,
+  'c-tarjeta-1': 2,
+  'c-tarjeta-2': 3,
+  'c-tarjeta-3': 4,
+};
+export const PIEZA_Z_PROMO = 9;
+export const PIEZA_Z_GESTO_PROMO = 5;
+const PIEZA_LIFT_EPS = 0.002;
+export const PIEZA_LIFT_STEP = 0.002;
+
+// Altura efectiva sobre la caja de una pieza (en cqw). En la foto se suman los
+// desplazamientos de los cortes visibles (sy para la vieja, ny para la nueva),
+// porque la imagen se mueve dentro de la caja de la pieza.
+export function elevacionPieza(estado, p, poses) {
+  const q = estado && estado.piezas ? estado.piezas[p] : null;
+  if (!q) return 0;
+  const h = poses && poses.home && poses.home[p] ? poses.home[p] : { y: 0 };
+  const homeY = Number.isFinite(h.y) ? h.y : 0;
+  const pieceY = Number.isFinite(q.y) ? q.y : homeY;
+  let lift = homeY - pieceY;
+  if (p === 'foto') {
+    const lifts = [];
+    const viejaVisible = (Number(q.casa) || 0) > 0.01 || (Number(q.suelta) || 0) > 0.01;
+    const nuevaVisible = (Number(q.nueva) || 0) > 0.01 || (Number(q.nuevaSuelta) || 0) > 0.01;
+    if (viejaVisible) lifts.push(lift - (Number.isFinite(q.sy) ? q.sy : 0));
+    if (nuevaVisible) lifts.push(lift - (Number.isFinite(q.ny) ? q.ny : 0));
+    if (lifts.length) lift = Math.max(...lifts);
+  }
+  return lift;
+}
+
+function ordenZPiezas(baseMap, elevaciones, promoBase) {
+  const z = {};
+  const levantadas = [];
+  for (const p of Object.keys(baseMap)) {
+    const raw = Number(elevaciones[p]) || 0;
+    // Altura en escalones de 0.002 cqw (~0.01 px): ignora ruido numérico en
+    // las mesetas de las curvas sin alterar el orden visual por altura.
+    const nivel = raw > PIEZA_LIFT_EPS ? Math.round(raw / PIEZA_LIFT_STEP) : 0;
+    if (nivel > 0) levantadas.push({ p, nivel, base: baseMap[p] });
+    else z[p] = baseMap[p];
+  }
+  levantadas.sort((a, b) => (a.nivel - b.nivel) || (a.base - b.base));
+  levantadas.forEach((item, i) => { z[item.p] = promoBase + i; });
+  return z;
+}
+
+export function zPiezasDe(estado, poses) {
+  const lifts = {};
+  for (const p of PIEZAS) lifts[p] = elevacionPieza(estado, p, poses);
+  return ordenZPiezas(PIEZA_Z_BASE, lifts, PIEZA_Z_PROMO);
+}
+
+export function elevacionPiezaGesto(estado, clave) {
+  const piezas = estado && estado.gestos && estado.gestos.contenido && estado.gestos.contenido.piezas;
+  const q = piezas ? piezas[clave] : null;
+  if (!q) return 0;
+  return -(Number.isFinite(q.y) ? q.y : 0);
+}
+
+export function zPiezasGestoDe(estado) {
+  const lifts = {};
+  for (const k of Object.keys(PIEZA_Z_GESTO_BASE)) lifts[k] = elevacionPiezaGesto(estado, k);
+  return ordenZPiezas(PIEZA_Z_GESTO_BASE, lifts, PIEZA_Z_GESTO_PROMO);
+}
+
 // ---------- Título editable (geometría compacta) ----------
 // Sólo lo necesario para animar: caja de cada arte, plumas por letra, puntos de
 // cursor (arriba/abajo, que también definen el corte por letra) y dirección de
@@ -701,6 +783,40 @@ export function lineaNombreMovil(capa, slot, geo, planoEstado = null) {
 export function puntosAPath(puntos) {
   if (!puntos || !puntos.length) return '';
   return puntos.map((p, i) => `${i ? 'L' : 'M'} ${Number(p.x.toFixed(2))} ${Number(p.y.toFixed(2))}`).join(' ');
+}
+
+// Recorta una polilínea por longitud (0..1) para el crecimiento de las líneas
+// móviles sin dasharray (Chrome mide el dash en pantalla con non-scaling-stroke).
+export function recortarPolilinea(puntos, fraccion) {
+  if (!Array.isArray(puntos) || puntos.length < 2) return [];
+  const f = clamp01(Number(fraccion) || 0);
+  if (f <= 0) return [];
+  if (f >= 1) return puntos.map((p) => ({ x: p.x, y: p.y }));
+  let total = 0;
+  const largos = [];
+  for (let i = 0; i + 1 < puntos.length; i += 1) {
+    const l = Math.hypot(puntos[i + 1].x - puntos[i].x, puntos[i + 1].y - puntos[i].y);
+    largos.push(l);
+    total += l;
+  }
+  if (total <= 0) return [puntos[0], puntos[0]];
+  const objetivo = total * f;
+  const salida = [{ x: puntos[0].x, y: puntos[0].y }];
+  let acum = 0;
+  for (let i = 0; i + 1 < puntos.length; i += 1) {
+    const l = largos[i];
+    if (acum + l >= objetivo) {
+      const r = l > 0 ? (objetivo - acum) / l : 0;
+      salida.push({
+        x: puntos[i].x + (puntos[i + 1].x - puntos[i].x) * r,
+        y: puntos[i].y + (puntos[i + 1].y - puntos[i].y) * r,
+      });
+      return salida;
+    }
+    acum += l;
+    salida.push({ x: puntos[i + 1].x, y: puntos[i + 1].y });
+  }
+  return salida;
 }
 
 // Geometría del chip móvil: ancla arriba 4% / derecha 37% del lienzo; la guía
@@ -2688,17 +2804,18 @@ export function estadoCapa(ms, inicio, poses, destino, opciones = {}) {
   const tFinPila = cambiaOrden ? retrasoPila + stackDur : (planesMueven ? PLANOS_RESOLVER : 0);
   for (const c of CAPAS) {
     const from = capasInicio[c] || { o: 1, guia: 1 };
-    let guia;
-    if (tFinPila > 0) {
-      // Mientras el plano viaja la guía se recoge en su recuadro (160 ms) y
-      // vuelve a crecer hacia el plano en los últimos 250 ms, terminando
-      // exactamente con el asentamiento (misma curva que la entrada).
-      const retrae = 1 - EASE_OUT(clamp01(tiempo / GUIA_RIEL.retraccion));
-      const creceIni = tFinPila - GUIA_RIEL.crecimiento;
-      if (tiempo <= creceIni) guia = from.guia * retrae;
-      else guia = EASE_OUT(clamp01((tiempo - creceIni) / GUIA_RIEL.crecimiento));
-    } else {
-      guia = lerp(from.guia, 1, kCapas);
+    // Escritorio: la línea nunca se retrae; siempre une caja y plano vivos.
+    // Móvil conserva la retracción/crecimiento de sus nombres aprobados.
+    let guia = 1;
+    if (movil) {
+      if (tFinPila > 0) {
+        const retrae = 1 - EASE_OUT(clamp01(tiempo / GUIA_RIEL.retraccion));
+        const creceIni = tFinPila - GUIA_RIEL.crecimiento;
+        if (tiempo <= creceIni) guia = from.guia * retrae;
+        else guia = EASE_OUT(clamp01((tiempo - creceIni) / GUIA_RIEL.crecimiento));
+      } else {
+        guia = lerp(from.guia, 1, kCapas);
+      }
     }
     est.capas[c] = { o: lerp(from.o, 1, kCapas), guia: clamp01(guia) };
   }
@@ -2897,11 +3014,13 @@ export function estadoRetorno(ms, inicio, poses, opciones = {}) {
   const creceIniRetorno = DURACION_RETORNO - guiaRet.crecimiento;
   for (const c of CAPAS) {
     const from = capasInicio[c] || { o: 1, guia: 1 };
-    let guia;
-    if (tiempo <= creceIniRetorno) {
-      guia = from.guia * (1 - easeM(clamp01(tiempo / guiaRet.retraccion)));
-    } else {
-      guia = easeM(clamp01((tiempo - creceIniRetorno) / guiaRet.crecimiento));
+    let guia = 1;
+    if (movil) {
+      if (tiempo <= creceIniRetorno) {
+        guia = from.guia * (1 - easeM(clamp01(tiempo / guiaRet.retraccion)));
+      } else {
+        guia = easeM(clamp01((tiempo - creceIniRetorno) / guiaRet.crecimiento));
+      }
     }
     est.capas[c] = { o: lerp(from.o, 1, kCruce), guia: clamp01(guia) };
   }
@@ -3134,6 +3253,97 @@ const IMAGENES_GESTO = {
 };
 const URL_IMG = (archivo) => new URL('./img/' + archivo, import.meta.url).href;
 const GUIA_BASE = { placa: 69.8333, contenido: 72.3333, estructura: 75.3333 };
+
+// Geometría medida de las líneas de nombres en escritorio (unidades: cqw del
+// marco de 600 px; 1 cqw = 6 px). El ancla de cada caja es el centro de su
+// borde izquierdo; la esquina del plano es el borde alfa medido sobre la fila
+// de su caja (por eso en reposo la línea es horizontal). El plano se transforma
+// con su x/y/s vivos alrededor del centro del lienzo (40.1667, 45 cqw).
+export const CENTROS_ESCRITORIO = { diseno: 27.8333, contenido: 42.3333, estructura: 54.8333 };
+export const ANCLAS_ESCRITORIO = {
+  diseno: { x: 70.0917, y: 27.8333 },
+  contenido: { x: 72.2854, y: 42.3333 },
+  estructura: { x: 75.2667, y: 54.8333 },
+};
+export const CAJA_ANCLA_ESCRITORIO = { x: 77.6667 };
+export function segmentoGuiaEscritorio(capa, planoEstado, opciones = {}) {
+  const q = planoEstado || { x: 0, y: 0, s: 1 };
+  const s = Number.isFinite(q.s) ? q.s : 1;
+  const pila = Boolean(opciones && opciones.pila);
+  const caja = {
+    x: CAJA_ANCLA_ESCRITORIO.x,
+    y: CENTROS_ESCRITORIO[capa] + (pila ? 0.9 * (Number(q.y) || 0) : 0),
+  };
+  const a = ANCLAS_ESCRITORIO[capa] || ANCLAS_ESCRITORIO.diseno;
+  const esquina = {
+    x: 40.1667 + 0.9 * (Number(q.x) || 0) + (a.x - 40.1667) * s,
+    y: 45 + 0.9 * (Number(q.y) || 0) + (a.y - 45) * s,
+  };
+  return { caja, esquina, x1: caja.x, y1: caja.y, x2: esquina.x, y2: esquina.y };
+}
+
+// Escritura de líneas de nombres por el renderer (el mismo camino se prueba en
+// fake DOM): escritorio escribe extremos SVG y dashoffset de entrada; móvil
+// escribe el path y dashoffset de sus nombres. No hace escrituras de layout.
+export function escribirGuiasEstado(estado, ctx) {
+  const { esMovil, layoutMovil, guiasCapa, guiasMoviles, fijar, capaSel } = ctx || {};
+  const quitar = ctx && typeof ctx.quitar === 'function' ? ctx.quitar : null;
+  if (esMovil && layoutMovil) {
+    for (const capa of CAPAS) {
+      const plano = CAPA_A_PLANO[capa];
+      const path = guiasMoviles ? guiasMoviles[capa] : null;
+      if (!path) continue;
+      const orden = estado.nombres && estado.nombres.orden ? estado.nombres.orden : ORDEN_CAPAS_BASE;
+      const slot = Math.max(0, orden.indexOf(capa));
+      const completa = lineaNombreMovil(capa, slot, layoutMovil, estado.planos[plano]);
+      const g = clamp01(estado.nombres && estado.nombres.guias ? estado.nombres.guias[capa] : 1);
+      const pts = recortarPolilinea(completa, g);
+      fijar(path, 'd', puntosAPath(pts));
+      if (quitar) quitar(path, 'strokeDashoffset');
+      const oculta = g <= 0 || pts.length < 2;
+      fijar(path, 'opacity', oculta ? '0' : '1');
+      fijar(path, 'visibility', oculta ? 'hidden' : 'visible');
+      fijar(path, 'dataSeleccionada', estado.capa === capa ? 'true' : 'false');
+    }
+    return;
+  }
+  const marco = Number.isFinite(ctx && ctx.marco) ? ctx.marco : 600;
+  const dpr = Number.isFinite(ctx && ctx.dpr) && ctx.dpr > 0 ? ctx.dpr : 1;
+  const alinearY = (yCqw) => {
+    const px = (yCqw * marco) / 100;
+    const fisico = px * dpr;
+    const ajustado = (Math.round(fisico - dpr / 2) + dpr / 2) / dpr;
+    return (ajustado * 100) / marco;
+  };
+  for (const capa of CAPAS) {
+    const guia = guiasCapa ? guiasCapa[capa] : null;
+    if (!guia) continue;
+    const plano = CAPA_A_PLANO[capa];
+    const seg = segmentoGuiaEscritorio(capa, estado.planos[plano], { pila: Boolean(estado.pila) });
+    const g = clamp01(estado.capas && estado.capas[capa] ? estado.capas[capa].guia : 1);
+    const x1 = seg.x1;
+    const y1base = seg.y1;
+    const x2 = seg.x1 + (seg.x2 - seg.x1) * g;
+    let y1 = y1base;
+    let y2 = seg.y1 + (seg.y2 - seg.y1) * g;
+    if (g >= 1 && Math.abs(y2 - y1base) <= 1e-4) {
+      y1 = alinearY(y1base);
+      y2 = y1;
+    }
+    fijar(guia, 'x1', String(redondear(x1, 4)));
+    fijar(guia, 'y1', String(redondear(y1, 4)));
+    fijar(guia, 'x2', String(redondear(x2, 4)));
+    fijar(guia, 'y2', String(redondear(y2, 4)));
+    if (quitar) quitar(guia, 'strokeDashoffset');
+    fijar(guia, 'opacity', g <= 0 ? '0' : '1');
+    if (typeof guia.setAttribute === 'function') {
+      const pressed = String(capa === capaSel);
+      if (!guia.getAttribute || guia.getAttribute('data-presionada') !== pressed) {
+        guia.setAttribute('data-presionada', pressed);
+      }
+    }
+  }
+}
 const SOMBRA_DY = 1.852; // 10 px de 540 en cqw
 // La sombra es una copia desenfocada y ennegrecida (brightness(0)): su silueta
 // es negra plena, así que se multiplica por ~34 % (el drop-shadow original era
@@ -3686,6 +3896,8 @@ function iniciar() {
 
   function aplicarEstado(estado) {
     ahora = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const zPiezas = zPiezasDe(estado, poses);
+    const zGesto = zPiezasGestoDe(estado);
     const zEstado = estado.z || {};
     const zPlaca = zEstado.placa !== undefined ? zEstado.placa : Z_BASE.placa;
     const zDe = (clave, fallback) => String(zEstado[clave] !== undefined ? zEstado[clave] : fallback);
@@ -3744,6 +3956,7 @@ function iniciar() {
       const pe = gpiezas[k];
       if (!q || !pe) continue;
       fijar(pe.el, 'transform', `translate(${cqwCss(q.x)}, ${cqwCss(q.y)}) scale(${redondear(q.s, 4)}) rotate(${redondear(q.r, 4)}deg)`);
+      fijar(pe.el, 'z', String(zGesto[k] !== undefined ? zGesto[k] : 1));
       fijar(pe.el, 'opacity', opacidadCss(q.o));
       fijar(pe.casa, 'opacity', opacidadCss(q.casa));
       fijar(pe.casa, 'transform', cssTransformCorte('casa', q));
@@ -3781,6 +3994,7 @@ function iniciar() {
       const v = estado.piezas[p];
       const e = imgs[p];
       fijar(el, 'transform', `translate(${cqwCss(v.x)}, ${cqwCss(v.y)}) scale(${redondear(v.s, 4)}) rotate(${redondear(v.r, 4)}deg)`);
+      fijar(el, 'z', String(zPiezas[p] !== undefined ? zPiezas[p] : 1));
       fijar(el, 'opacity', opacidadCss(v.o * estado.comp));
       // Los cortes de casa y suelto de la misma foto/pieza usan la misma
       // transformación (transformCorte): viajan juntos durante el cruce y no
@@ -3914,56 +4128,42 @@ function iniciar() {
       }
     }
 
-    // Riel de capas: en escritorio cada botón sigue a su plano y su guía se
-    // estira o encoge con scaleX; en celular las cajas se ubican por slot y
-    // las líneas van en el SVG móvil.
+    // Riel de capas: cada botón sigue el plano en escritorio o su slot en
+    // celular. Las líneas se escriben aparte con el helper puro (caja ↔ plano
+    // vivos) para que nunca queden retraídas ni despegadas.
     for (const capa of CAPAS) {
       const plano = CAPA_A_PLANO[capa];
       const btn = botonesCapa[capa];
-      const guia = guiasCapa[capa];
       const uiCapa = estado.capas && estado.capas[capa] ? estado.capas[capa] : { o: 1, guia: 1 };
-      const crece = clamp01(uiCapa.guia);
       const movil = Boolean(esMovil && layoutMovil && estado.nombres);
       const oCaja = movil ? estado.nombres.cajas[capa] : uiCapa.o;
-      if (btn) {
-        const slot = movil ? Math.max(0, estado.nombres.orden.indexOf(capa)) : 0;
-        const caja = movil ? cajaNombreMovil(slot, layoutMovil) : null;
-        const s = estado.planos[plano];
-        const transformBtn = !movil && estado.pila
-          ? `translateY(${cqwCss(s.y * 0.9)})`
-          : 'translateY(0cqw)';
-        const zBtn = estado.pila && estado.capa === capa ? '2' : '1';
-        aplicarEstiloBotonCapa(fijar, quitar, btn, {
-          movil,
-          caja,
-          transform: transformBtn,
-          opacidad: opacidadCss(oCaja),
-          z: zBtn,
-        });
-      }
-      if (movil) {
-        const slot = Math.max(0, estado.nombres.orden.indexOf(capa));
-        const path = guiasMoviles[capa];
-        if (path) {
-          const pts = lineaNombreMovil(capa, slot, layoutMovil, estado.planos[plano]);
-          fijar(path, 'd', puntosAPath(pts));
-          fijar(path, 'strokeDashoffset', String(redondear(1 - clamp01(estado.nombres.guias[capa]), 4)));
-          fijar(path, 'dataSeleccionada', estado.capa === capa ? 'true' : 'false');
-        }
-        if (guia) fijar(guia, 'transform', 'scaleX(0)');
-      } else if (btn && estado.pila) {
-        const s = estado.planos[plano];
-        if (guia) {
-          const gb = GUIA_BASE[plano];
-          const largo = 77.6667 - gb;
-          const esquinaX = 40.1667 + 0.9 * s.x + (gb - 40.1667) * s.s;
-          const ratio = Math.max(0, (77.6667 - esquinaX) / largo);
-          fijar(guia, 'transform', `scaleX(${redondear(ratio * crece, 4)})`);
-        }
-      } else {
-        if (guia) fijar(guia, 'transform', `scaleX(${redondear(crece, 4)})`);
-      }
+      if (!btn) continue;
+      const slot = movil ? Math.max(0, estado.nombres.orden.indexOf(capa)) : 0;
+      const caja = movil ? cajaNombreMovil(slot, layoutMovil) : null;
+      const s = estado.planos[plano];
+      const transformBtn = !movil && estado.pila
+        ? `translateY(${cqwCss(s.y * 0.9)})`
+        : 'translateY(0cqw)';
+      const zBtn = estado.pila && estado.capa === capa ? '2' : '1';
+      aplicarEstiloBotonCapa(fijar, quitar, btn, {
+        movil,
+        caja,
+        transform: transformBtn,
+        opacidad: opacidadCss(oCaja),
+        z: zBtn,
+      });
     }
+    escribirGuiasEstado(estado, {
+      esMovil,
+      layoutMovil,
+      guiasCapa,
+      guiasMoviles,
+      fijar,
+      quitar,
+      marco: layoutEscritorio ? layoutEscritorio.marco : 600,
+      dpr: typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1,
+      capaSel: capaSeleccionada(),
+    });
   }
 
   function aplicarMovil(estado) {
