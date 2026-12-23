@@ -718,6 +718,81 @@ html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas-controles[hidd
 .hero-capas-prototipo .hero-capas-pieza__suelta,
 .hero-capas-prototipo .hero-capas-foto--suelta { filter: none; }
 
+/* Título editable: dos artes (viejo/nuevo) en la misma pieza; cada uno se
+   recorta por letras con los polígonos de corte. El caret y la etiqueta viven
+   en la pieza/escenario y sólo se muestran durante la edición. */
+.hero-capas-prototipo .hero-capas-pieza--titulo .hero-capas-titulo-imagen {
+  position: absolute;
+  display: block;
+  z-index: 1;
+  pointer-events: none;
+  clip-path: none;
+}
+.hero-capas-prototipo .hero-capas-pieza--titulo .hero-capas-titulo-imagen--vieja {
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+.hero-capas-prototipo .hero-capas-pieza--titulo .hero-capas-titulo-imagen--nueva {
+  inset-block-start: 15.7676%;
+  inset-inline-start: 2.5346%;
+  inset-inline-end: auto;
+  inset-block-end: auto;
+  inline-size: 80.6452%;
+  block-size: 80.083%;
+}
+.hero-capas-prototipo .hero-capas-titulo-clips {
+  position: absolute;
+  inline-size: 0;
+  block-size: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.hero-capas-prototipo .hero-capas-careta {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  z-index: 2;
+  overflow: visible;
+  pointer-events: none;
+  opacity: 0;
+}
+.hero-capas-prototipo .hero-capas-careta__linea {
+  fill: none;
+  stroke: var(--rw-color-action);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Guía de la etiqueta cuando está en el título (la del chip de foto sigue en
+   el SVG del quad). Es una capa de interfaz por encima del arte y por debajo
+   del chip y del mensaje. */
+.hero-capas-prototipo .hero-capas-etiqueta-linea {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  z-index: 19;
+  overflow: visible;
+  pointer-events: none;
+  opacity: 0;
+}
+.hero-capas-prototipo .hero-capas-etiqueta-linea__trazo {
+  fill: none;
+  stroke: var(--rw-color-border-control);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.hero-capas-prototipo .hero-capas[data-etiqueta="titulo"] .hero-capas-chip {
+  inset-block-start: 4.6296%;
+  inset-inline-start: 10.9259%;
+  inset-inline-end: auto;
+  transform-origin: left top;
+}
+
 /* Poses que lee el motor con data-pose (home, scattered, foto-suelta). */
 .hero-capas-prototipo .hero-capas[data-pose="home"] .hero-capas-pieza { --x: 0; --y: 0; --s: 1; --r: 0; --sx: 0; --sy: 0; --ss: 1; --sr: 0; }
 
@@ -1102,6 +1177,13 @@ html[data-hero-capas="inicial"] .hero-capas-prototipo .hero-capas-controles[hidd
     padding: 2px 6px;
     font-size: 12px;
     transform-origin: right top;
+  }
+
+  .hero-capas-prototipo .hero-capas[data-etiqueta="titulo"] .hero-capas-chip {
+    inset-block-start: 4%;
+    inset-inline-start: calc(5.3% + 102px);
+    inset-inline-end: auto;
+    transform-origin: left top;
   }
 
   /* Tarjeta de mensaje: 8px de margen lateral en escenario y 8px arriba del

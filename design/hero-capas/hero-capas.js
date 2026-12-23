@@ -32,6 +32,261 @@ const CAMPOS_PIEZA = [
   'sx', 'sy', 'ss', 'sr', 'nx', 'ny', 'ns', 'nr',
 ];
 
+// ---------- Título editable (geometría compacta) ----------
+// Sólo lo necesario para animar: caja de cada arte, plumas por letra, puntos de
+// cursor (arriba/abajo, que también definen el corte por letra) y dirección de
+// corte. Datos mínimos embebidos (~3 KB), sin el JSON completo de 450 KB.
+export const TITULO_TEXTO = {
+  viejo: ['Diseñá tu próxima', 'escapada'],
+  nuevo: ['Viví tu próxima', 'aventura'],
+  etiqueta: 'Lo cambiás vos',
+};
+export const ETIQUETA_TEXTO = TITULO_TEXTO.etiqueta;
+export const TITULO_GEO = {"viejo":{"caja":{"x":14.312,"y":24.125,"w":27.125,"h":15.062},"lineas":[{"texto":"DiseÃ±Ã¡ tu prÃ³xima","plumas":[[16.924,36.217],[18.941,35.353],[19.619,35.062],[21.109,34.423],[22.724,33.731],[24.401,33.013],[25.977,32.337],[26.561,32.087],[27.579,31.65],[29.256,30.932],[29.84,30.681],[31.556,29.946],[32.613,29.493],[34.282,28.778],[35.827,28.116],[36.504,27.825],[39.056,26.731],[40.632,26.056]],"cursores":[[[14.821,34.229],[17.446,36.712]],[[16.839,33.365],[19.464,35.847]],[[17.516,33.074],[20.141,35.557]],[[19.007,32.435],[21.632,34.918]],[[20.622,31.743],[23.247,34.226]],[[22.298,31.025],[24.924,33.507]],[[23.874,30.349],[26.5,32.832]],[[24.459,30.099],[27.084,32.581]],[[25.477,29.662],[28.102,32.145]],[[27.154,28.944],[29.779,31.426]],[[27.738,28.693],[30.363,31.176]],[[29.453,27.958],[32.079,30.44]],[[30.51,27.505],[33.136,29.987]],[[32.179,26.79],[34.804,29.272]],[[33.724,26.127],[36.35,28.61]],[[34.402,25.837],[37.027,28.32]],[[36.954,24.743],[39.579,27.226]],[[38.53,24.068],[41.155,26.55]]],"direccion":[0.72648,0.68718]},{"texto":"escapada","plumas":[[18.958,38.115],[20.716,37.361],[22.35,36.661],[24.092,35.914],[25.819,35.174],[27.686,34.374],[29.412,33.634],[31.287,32.831],[33.013,32.091]],"cursores":[[[16.787,36.062],[19.504,38.631]],[[18.545,35.308],[21.262,37.877]],[[20.179,34.608],[22.896,37.177]],[[21.921,33.861],[24.638,36.43]],[[23.648,33.121],[26.365,35.69]],[[25.515,32.321],[28.231,34.89]],[[27.241,31.581],[29.958,34.15]],[[29.115,30.778],[31.832,33.347]],[[30.842,30.037],[33.559,32.607]]],"direccion":[0.72662,0.68704]}]},"nuevo":{"caja":{"x":15.0,"y":26.5,"w":21.875,"h":12.062},"lineas":[{"texto":"VivÃ­ tu prÃ³xima","plumas":[[16.924,36.217],[18.964,35.343],[19.642,35.052],[21.241,34.367],[21.911,34.08],[22.495,33.83],[23.513,33.393],[25.19,32.674],[25.774,32.424],[27.49,31.689],[28.547,31.236],[30.216,30.52],[31.761,29.858],[32.438,29.568],[34.99,28.474],[36.566,27.799]],"cursores":[[[14.821,34.229],[17.446,36.712]],[[16.862,33.355],[19.487,35.837]],[[17.539,33.064],[20.165,35.547]],[[19.139,32.379],[21.764,34.861]],[[19.808,32.092],[22.433,34.574]],[[20.393,31.841],[23.018,34.324]],[[21.411,31.405],[24.036,33.887]],[[23.087,30.686],[25.713,33.169]],[[23.672,30.436],[26.297,32.918]],[[25.387,29.701],[28.012,32.183]],[[26.444,29.248],[29.069,31.73]],[[28.113,28.532],[30.738,31.015]],[[29.658,27.87],[32.283,30.353]],[[30.335,27.58],[32.961,30.062]],[[32.888,26.486],[35.513,28.968]],[[34.464,25.81],[37.089,28.293]]],"direccion":[0.72648,0.68718]},{"texto":"aventura","plumas":[[18.958,38.115],[20.685,37.375],[22.427,36.628],[24.185,35.874],[26.021,35.088],[27.167,34.597],[29.002,33.81],[30.187,33.302],[31.914,32.562]],"cursores":[[[16.787,36.062],[19.504,38.631]],[[18.514,35.321],[21.231,37.89]],[[20.256,34.575],[22.973,37.144]],[[22.014,33.821],[24.731,36.39]],[[23.85,33.035],[26.566,35.604]],[[24.996,32.543],[27.712,35.112]],[[26.831,31.757],[29.548,34.326]],[[28.016,31.249],[30.732,33.818]],[[29.743,30.509],[32.459,33.078]]],"direccion":[0.72662,0.68704]}]}};
+
+const TITULO_EDIT_BASE = { espera: 200, borrado: 550, escritura: 1000, caretQueda: 250, hold: 500, etiquetaDur: 200, etiquetaSaleDur: 200 };
+function armarTimingsTitulo(base, escala = 1) {
+  const r = (v) => Math.round(v * escala);
+  const espera = r(base.espera);
+  const borrado = r(base.borrado);
+  const escritura = r(base.escritura);
+  const caretQueda = r(base.caretQueda);
+  const hold = r(base.hold);
+  const inicioBorrado = espera;
+  const finBorrado = espera + borrado;
+  const inicioEscritura = finBorrado;
+  const finEscritura = finBorrado + escritura;
+  const finCaret = finEscritura + caretQueda;
+  const total = finCaret + hold;
+  const etiquetaDur = r(base.etiquetaDur);
+  const etiquetaSaleDur = r(base.etiquetaSaleDur);
+  return {
+    ...base, espera, borrado, escritura, caretQueda, hold,
+    inicioBorrado, finBorrado, inicioEscritura, finEscritura,
+    completo: finEscritura, finCaret, total, etiquetaDur, etiquetaSaleDur,
+    etiquetaSaleIni: total - etiquetaSaleDur,
+  };
+}
+export const TITULO_EDIT = armarTimingsTitulo(TITULO_EDIT_BASE, 1);
+export const TITULO_EDIT_DESKTOP = TITULO_EDIT;
+export const TITULO_EDIT_MOVIL = armarTimingsTitulo(TITULO_EDIT_BASE, 1.15);
+export const TITULO_RETORNO = { borrado: 320, escritura: 580, total: 900, completo: 900 };
+export const TITULO_RETORNO_MOVIL = { borrado: 368, escritura: 667, total: 1035, completo: 1035 };
+export function timingsTituloEdit(opciones = {}) { return opciones && opciones.movil ? TITULO_EDIT_MOVIL : TITULO_EDIT_DESKTOP; }
+export function timingsTituloRetorno(opciones = {}) { return opciones && opciones.movil ? TITULO_RETORNO_MOVIL : TITULO_RETORNO; }
+export function tituloDisponible(opciones = {}) { return !(opciones && opciones.tituloNuevoDisponible === false); }
+
+// Espera pura del título nuevo al llegar su beat: si no está decodificado se
+// espera dentro del descanso hasta 600 ms; si se decodifica antes sigue, y al
+// agotar la espera se saltea el beat limpio (el sobrante avanza a la pasada).
+export const ESPERA_TITULO_MAX = 600;
+export function resolverEsperaTitulo(listo, espera = 0, dt = 0, max = ESPERA_TITULO_MAX) {
+  const m = Math.max(0, Number(max) || 0);
+  const e = Math.max(0, Number(espera) || 0);
+  const d = Math.max(0, Number(dt) || 0);
+  if (listo) return { fase: 'listo', espera: 0, avance: d, restante: 0 };
+  const total = e + d;
+  if (total < m) return { fase: 'esperando', espera: total, avance: 0, restante: m - total };
+  return { fase: 'saltar', espera: m, avance: total - m, restante: 0 };
+}
+
+// ¿El tiempo t del ciclo está en el tramo en que la imagen del título nuevo
+// determina lo que se ve? (edición, foto/mensaje con título nuevo, retorno).
+export function tituloNuevoEnCurso(t, opciones = {}) {
+  const tp = tiemposDe(opciones);
+  const ret = timingsTituloRetorno(opciones);
+  const tiempo = Number(t);
+  if (!Number.isFinite(tiempo)) return false;
+  return tiempo >= tp.titulo && tiempo < tp.vueltaFoto + ret.total;
+}
+
+const TITULO_JITTER = [0.9, 1.1, 0.96, 1.12, 0.86, 1.04, 1.08, 0.92, 1.0, 1.12, 0.88, 1.02];
+const PROGRAMAS_TITULO = {};
+function programaTitulo(grupo) {
+  if (PROGRAMAS_TITULO[grupo]) return PROGRAMAS_TITULO[grupo];
+  const lineas = TITULO_GEO[grupo].lineas;
+  const n = lineas.map((l) => l.cursores.length - 1);
+  const ancho = (li, i) => {
+    const p0 = lineas[li].plumas[i];
+    const p1 = lineas[li].plumas[i + 1];
+    return Math.max(0.4, Math.hypot(p1[0] - p0[0], p1[1] - p0[1]));
+  };
+  // Borrado: línea 2 (índice 1) de derecha a izquierda y después línea 1 (índice 0).
+  const pesosB = [];
+  for (let li = 1; li >= 0; li -= 1) {
+    for (let i = n[li] - 1; i >= 0; i -= 1) pesosB.push(ancho(li, i));
+  }
+  const sumB = pesosB.reduce((a, b) => a + b, 0) || 1;
+  const bordesB = [];
+  let accB = 0;
+  for (const w of pesosB) { accB += w; bordesB.push(accB / sumB); }
+  bordesB[bordesB.length - 1] = 1;
+  // Escritura: línea 1 y después línea 2; primera letra en 0, resto con ritmo
+  // levemente irregular y determinista hasta 1.
+  const total = n[0] + n[1];
+  const bordesE = new Array(total);
+  bordesE[0] = 0;
+  const ints = [];
+  for (let k = 1; k < total; k += 1) ints.push(TITULO_JITTER[(k - 1) % TITULO_JITTER.length]);
+  const sumE = ints.reduce((a, b) => a + b, 0) || 1;
+  let accE = 0;
+  for (let k = 1; k < total; k += 1) { accE += ints[k - 1]; bordesE[k] = accE / sumE; }
+  bordesE[total - 1] = 1;
+  const prog = { n, borrado: bordesB, escritura: bordesE };
+  PROGRAMAS_TITULO[grupo] = prog;
+  return prog;
+}
+function contarHasta(bordes, t, dur) {
+  if (t <= 0) return 0;
+  if (t >= dur) return bordes.length;
+  const f = t / dur;
+  let c = 0;
+  while (c < bordes.length && bordes[c] <= f + 1e-12) c += 1;
+  return c;
+}
+function letrasBorradoRestantes(grupo, t, dur) {
+  const p = programaTitulo(grupo);
+  const hechas = contarHasta(p.borrado, t, dur);
+  const e1 = Math.min(hechas, p.n[1]);
+  const e0 = Math.min(Math.max(hechas - p.n[1], 0), p.n[0]);
+  return [p.n[0] - e0, p.n[1] - e1];
+}
+function letrasEscrituraHechas(grupo, t, dur) {
+  const p = programaTitulo(grupo);
+  // La primera letra ya aparece en el arranque de la escritura (sin hueco entre
+  // el último borrado y la primera letra, y sin mostrar los dos títulos).
+  const hechas = t <= 0 ? 1 : contarHasta(p.escritura, t, dur);
+  const v0 = Math.min(hechas, p.n[0]);
+  const v1 = Math.min(Math.max(hechas - p.n[0], 0), p.n[1]);
+  return [v0, v1];
+}
+export function letrasTitulo(grupo) {
+  const p = programaTitulo(grupo);
+  return p.n.slice();
+}
+export function clipTituloLinea(grupo, linea, k) {
+  const g = TITULO_GEO[grupo];
+  if (!g || !g.lineas[linea]) return [];
+  const ls = g.lineas[linea];
+  const n = ls.cursores.length - 1;
+  const kk = Math.max(0, Math.min(n, Math.floor(Number(k) || 0)));
+  if (kk <= 0) return [];
+  const a = ls.cursores[0];
+  const b = ls.cursores[kk];
+  const box = g.caja;
+  const loc = (p) => [
+    Math.round((((p[0] - box.x) / box.w) * 100) * 1000) / 1000,
+    Math.round((((p[1] - box.y) / box.h) * 100) * 1000) / 1000,
+  ];
+  return [loc(a[0]), loc(b[0]), loc(b[1]), loc(a[1])];
+}
+export function caretaTitulo(fuente, linea, indice) {
+  const g = TITULO_GEO[fuente] || TITULO_GEO.viejo;
+  const ls = g.lineas[Math.max(0, Math.min(g.lineas.length - 1, linea || 0))];
+  const idx = Math.max(0, Math.min(ls.cursores.length - 1, Math.round(indice || 0)));
+  const par = ls.cursores[idx];
+  const box = TITULO_GEO.viejo.caja;
+  const loc = (p) => [
+    Math.round((((p[0] - box.x) / box.w) * 100) * 1000) / 1000,
+    Math.round((((p[1] - box.y) / box.h) * 100) * 1000) / 1000,
+  ];
+  const a = loc(par[0]);
+  const b = loc(par[1]);
+  return { x1: a[0], y1: a[1], x2: b[0], y2: b[1] };
+}
+function tituloCompletoVisual(nuevo) {
+  const nv = letrasTitulo('viejo');
+  const nn = letrasTitulo('nuevo');
+  const base = { viejo: { o: 0, letras: [0, 0] }, nuevo: { o: 0, letras: [0, 0] }, caret: { o: 0, fuente: nuevo ? 'nuevo' : 'viejo', linea: 1, indice: nuevo ? nn[1] : nv[1] }, fase: 'completo' };
+  if (nuevo) { base.nuevo = { o: 1, letras: nn }; }
+  else { base.viejo = { o: 1, letras: nv }; }
+  return base;
+}
+function visualTituloEdicion(te, cfg) {
+  const nv = letrasTitulo('viejo');
+  const nn = letrasTitulo('nuevo');
+  const vis = tituloCompletoVisual(false);
+  vis.viejo = { o: 0, letras: [0, 0] };
+  vis.nuevo = { o: 0, letras: [0, 0] };
+  let caret = { o: 0, fuente: 'viejo', linea: 0, indice: 0 };
+  if (te < cfg.finBorrado) {
+    vis.viejo.o = 1;
+    if (te < cfg.inicioBorrado) {
+      vis.fase = 'espera';
+      vis.viejo.letras = nv;
+      caret = { o: Math.floor(Math.max(0, te) / 80) % 2 === 0 ? 1 : 0, fuente: 'viejo', linea: 1, indice: nv[1] };
+    } else {
+      vis.fase = 'borrado';
+      const r = letrasBorradoRestantes('viejo', te - cfg.inicioBorrado, cfg.borrado);
+      vis.viejo.letras = r;
+      if (r[1] > 0) caret = { o: 1, fuente: 'viejo', linea: 1, indice: r[1] };
+      else caret = { o: 1, fuente: 'viejo', linea: 0, indice: r[0] };
+    }
+  } else if (te < cfg.finEscritura) {
+    vis.nuevo.o = 1;
+    vis.fase = 'escritura';
+    const k = te - cfg.inicioEscritura;
+    const h = letrasEscrituraHechas('nuevo', k, cfg.escritura);
+    vis.nuevo.letras = h;
+    const total = h[0] + h[1];
+    if (total <= nn[0]) caret = { o: 1, fuente: 'nuevo', linea: 0, indice: total };
+    else caret = { o: 1, fuente: 'nuevo', linea: 1, indice: total - nn[0] };
+  } else {
+    vis.nuevo.o = 1;
+    vis.nuevo.letras = nn;
+    if (te < cfg.finCaret) {
+      vis.fase = 'caret';
+      caret = { o: 1, fuente: 'nuevo', linea: 1, indice: nn[1] };
+    } else {
+      vis.fase = 'hold';
+      caret.o = 0;
+    }
+  }
+  vis.caret = caret;
+  return vis;
+}
+function visualTituloRetorno(m, cfg) {
+  const nv = letrasTitulo('viejo');
+  const nn = letrasTitulo('nuevo');
+  const vis = tituloCompletoVisual(false);
+  vis.viejo = { o: 0, letras: [0, 0] };
+  vis.nuevo = { o: 0, letras: [0, 0] };
+  let caret = { o: 0, fuente: 'nuevo', linea: 0, indice: 0 };
+  if (m <= 0) {
+    vis.nuevo = { o: 1, letras: nn };
+    vis.fase = 'retorno-inicio';
+    return vis;
+  }
+  if (m < cfg.borrado) {
+    vis.fase = 'retorno-borrado';
+    vis.nuevo.o = 1;
+    const r = letrasBorradoRestantes('nuevo', m, cfg.borrado);
+    vis.nuevo.letras = r;
+    if (r[1] > 0) caret = { o: 1, fuente: 'nuevo', linea: 1, indice: r[1] };
+    else caret = { o: 1, fuente: 'nuevo', linea: 0, indice: r[0] };
+  } else if (m < cfg.total) {
+    vis.fase = 'retorno-escritura';
+    vis.viejo.o = 1;
+    const h = letrasEscrituraHechas('viejo', m - cfg.borrado, cfg.escritura);
+    vis.viejo.letras = h;
+    const total = h[0] + h[1];
+    if (total <= nv[0]) caret = { o: 1, fuente: 'viejo', linea: 0, indice: total };
+    else caret = { o: 1, fuente: 'viejo', linea: 1, indice: total - nv[0] };
+  } else {
+    vis.fase = 'retorno-completo';
+    vis.viejo = { o: 1, letras: nv };
+  }
+  vis.caret = caret;
+  return vis;
+}
+function estadoTituloRetornoEn(m, opciones) {
+  if (!tituloDisponible(opciones)) return { tituloNuevo: false, titulo: tituloCompletoVisual(false) };
+  const cfg = timingsTituloRetorno(opciones);
+  if (m <= 0) return { tituloNuevo: true, titulo: tituloCompletoVisual(true) };
+  if (m >= cfg.total) return { tituloNuevo: false, titulo: tituloCompletoVisual(false) };
+  return { tituloNuevo: m < cfg.total - 1e-6, titulo: visualTituloRetorno(m, cfg) };
+}
+
 // 100 ms: en teléfonos un cuadro lento no debe estirar la duración real de la
 // animación; los pestañeos largos siguen acotados y el regreso de pestaña
 // reinicia el reloj (ultimoTs = null).
@@ -107,16 +362,18 @@ export const DURACION_RETORNO = 520;
 // ---------- Línea de tiempo (ms absolutos) ----------
 export const TIEMPOS = {
   armado: 3020, // todas las piezas asentadas
-  retencion: 2400,
-  cambio: 5420, // 3020 + 2400 (descanso)
+  retencion: 1600,
+  titulo: 4620, // 3020 + 1600: empieza la edición del título
+  tituloDur: 2500, // espera 200 + borrado 550 + escritura 1000 + caret 250 + hold 500
+  cambio: 7120, // 4620 + 2500: cambio de foto
   cambioDur: 4060, // incluye el cruce de 180 ms al volver a la composición
-  mensaje: 9480, // 5420 + 4060
+  mensaje: 11180, // 7120 + 4060
   mensajeDur: 5910, // botón → Montaña y Lago (Lago queda arriba) → mensaje (3.6 s) → Lago reasienta
-  retornoFoto: 15390, // 9480 + 5910: arranca el respiro tras Lago asentada
+  retornoFoto: 17090, // 11180 + 5910: arranca el respiro tras Lago asentada
   respiroFoto: 500, // respiro antes de la vuelta de la foto original
-  vueltaFoto: 15890, // retornoFoto + 500: empieza la vuelta de la foto
+  vueltaFoto: 17590, // retornoFoto + 500: empieza la vuelta de la foto y del título
   vueltaFotoDur: 1044, // nueva sale / original aterriza / placa se hunde
-  finCiclo: 16934, // retornoFoto + 1544 (500 + 1044): reposo final con la foto original
+  finCiclo: 18634, // retornoFoto + 1544 (500 + 1044): reposo final con el arte original completo
 };
 export const DURACION_CICLO = TIEMPOS.finCiclo;
 
@@ -125,15 +382,17 @@ export const DURACION_CICLO = TIEMPOS.finCiclo;
 export const TIEMPOS_MOVIL = {
   armado: 3380,
   retencion: 1500,
-  cambio: 4880,
+  titulo: 4880,
+  tituloDur: 2876,
+  cambio: 7756,
   cambioDur: 4180,
-  mensaje: 9060,
+  mensaje: 11936,
   mensajeDur: 6352,
-  retornoFoto: 15412,
+  retornoFoto: 18288,
   respiroFoto: 500,
-  vueltaFoto: 15912,
+  vueltaFoto: 18788,
   vueltaFotoDur: 1690,
-  finCiclo: 17602,
+  finCiclo: 20478,
 };
 export const DURACION_CICLO_MOVIL = TIEMPOS_MOVIL.finCiclo;
 export function tiemposDe(opciones = {}) {
@@ -466,6 +725,54 @@ export function chipMovil(geo, anchoChip, altoChip) {
 
 // Caja de mensaje móvil: 8px de margen a cada lado del escenario y 8px arriba
 // del slot medio (y = 0.72 W); su borde inferior cae en 0.72 W - 8px.
+export const ETIQUETA_TITULO = {
+  movil: { x: 110, y: 0, ancho: 96.8, alto: 18.4, inicioX: 12 },
+  escritorio: { x: 30, y: 25, marco: 600, ancho: 107.2, alto: 21.6, inicioFactor: 0.78 },
+  anclaPct: [38.53, 24.068], // borde superior derecho de la línea 1 del título viejo
+};
+
+// Caja y guía de la etiqueta cuando está en el título. Devuelve la caja en px
+// del escenario y la guía en % de lienzo (para el SVG) y en px de escenario.
+export function geometriaEtiquetaTitulo(layout, datos = {}) {
+  const movil = layout === 'movil';
+  const ancho = Number.isFinite(datos.ancho) ? datos.ancho : (movil ? ETIQUETA_TITULO.movil.ancho : ETIQUETA_TITULO.escritorio.ancho);
+  const alto = Number.isFinite(datos.alto) ? datos.alto : (movil ? ETIQUETA_TITULO.movil.alto : ETIQUETA_TITULO.escritorio.alto);
+  let caja; let W; let left; let top;
+  if (movil) {
+    const geo = datos.geo || geometriaMovil(Number.isFinite(datos.V) ? datos.V : 390);
+    caja = { x: ETIQUETA_TITULO.movil.x, y: ETIQUETA_TITULO.movil.y, w: ancho, h: alto };
+    W = geo.W; left = geo.left; top = geo.top;
+  } else {
+    const marco = Number.isFinite(datos.marco) ? datos.marco : ETIQUETA_TITULO.escritorio.marco;
+    const s = marco / ETIQUETA_TITULO.escritorio.marco;
+    caja = {
+      x: ETIQUETA_TITULO.escritorio.x * s,
+      y: ETIQUETA_TITULO.escritorio.y * s,
+      w: ancho,
+      h: alto,
+    };
+    W = marco * 0.9;
+    left = -W * (4.8333 / 90);
+    top = 0;
+  }
+  const ancla = ETIQUETA_TITULO.anclaPct;
+  const fin = { x: left + (ancla[0] / 100) * W, y: top + (ancla[1] / 100) * W };
+  const ini = movil
+    ? { x: caja.x + ETIQUETA_TITULO.movil.inicioX, y: caja.y + caja.h }
+    : { x: caja.x + caja.w * ETIQUETA_TITULO.escritorio.inicioFactor, y: caja.y + caja.h };
+  const pct = (p) => [
+    Math.round((((p.x - left) / W) * 100) * 1000) / 1000,
+    Math.round((((p.y - top) / W) * 100) * 1000) / 1000,
+  ];
+  const a = pct(ini);
+  const b = pct(fin);
+  return {
+    caja,
+    guiaStage: { x1: ini.x, y1: ini.y, x2: fin.x, y2: fin.y },
+    guia: { x1: a[0], y1: a[1], x2: b[0], y2: b[1] },
+  };
+}
+
 export function cajaMensajeMovil(geo) {
   return {
     left: 8,
@@ -1126,8 +1433,9 @@ function actualizarNombresMovil(est, inicio, objetivo, tiempo, cambiaOrden, retr
 
 // `conNueva`: la foto vigente es la nueva (desde el primer contacto hasta el
 // contacto de vuelta); en el resto manda la original.
-function armarBase(poses, opciones, conNueva) {
+function armarBase(poses, opciones, conNueva, conTituloNuevo = false) {
   const nueva = Boolean(conNueva);
+  const tituloNuevoActual = Boolean(conTituloNuevo);
   const piezas = {};
   for (const p of PIEZAS) piezas[p] = piezaHomeFoto(poses, p, nueva);
   const est = {
@@ -1136,6 +1444,8 @@ function armarBase(poses, opciones, conNueva) {
     pila: false,
     capa: null,
     fotoNueva: nueva,
+    tituloNuevo: tituloNuevoActual,
+    titulo: tituloCompletoVisual(tituloNuevoActual),
     orden: ORDEN_BASE.slice(),
     z: zDeOrden(ORDEN_BASE),
     original: 0,
@@ -1143,7 +1453,7 @@ function armarBase(poses, opciones, conNueva) {
     planos: { estructura: planoBase(), contenido: planoBase(), placa: planoBase() },
     piezas,
     quad: 0,
-    chip: { o: 0, s: 1 },
+    chip: { o: 0, s: 1, modo: 'foto' },
     mensaje: { o: 0, x: 0, y: 0, s: 1 },
     capas: capasBase(),
     gestos: gestosBase(),
@@ -1457,9 +1767,35 @@ function estadoArmado(h, poses, opciones) {
   return est;
 }
 
+// Edición del título: espera (caret parpadeando) → borrado letra a letra de
+// derecha a izquierda (línea 2 → línea 1) → escritura letra a letra (línea 1 →
+// línea 2) → caret queda ~250 ms → hold. El título viejo y el nuevo nunca se
+// muestran a la vez. Si la imagen nueva no está decodificada, el beat se saltea
+// limpio y queda el título viejo completo.
+function estadoTituloEdicion(te, poses, opciones) {
+  const est = armarBase(poses, opciones, false, false);
+  est.fase = 'titulo';
+  est.original = 0;
+  est.comp = 1;
+  if (!tituloDisponible(opciones)) {
+    est.chip = { o: 0, s: 1, modo: 'foto' };
+    return est;
+  }
+  const cfg = timingsTituloEdit(opciones);
+  const t = Math.max(0, Number(te) || 0);
+  est.tituloNuevo = t >= cfg.completo - 1e-6;
+  est.titulo = visualTituloEdicion(t, cfg);
+  const entra = EASE_OUT(clamp01(t / cfg.etiquetaDur));
+  const sale = t <= cfg.etiquetaSaleIni
+    ? 1
+    : 1 - suave(clamp01((t - cfg.etiquetaSaleIni) / cfg.etiquetaSaleDur));
+  est.chip = { o: clamp01(entra * sale), s: 1, modo: 'titulo' };
+  return est;
+}
+
 // ---------- Cambio de foto (perfil móvil) ----------
 function estadoCambioMovil(c, poses, opciones) {
-  const est = armarBase(poses, opciones, false);
+  const est = armarBase(poses, opciones, false, tituloDisponible(opciones));
   est.fase = 'cambio';
   const contacto = CAMBIO_MOVIL.contacto; // 1440
   const enContacto = c >= contacto - 1e-6;
@@ -1546,7 +1882,7 @@ function estadoCambioMovil(c, poses, opciones) {
 
 function estadoCambio(c, poses, opciones) {
   if (opciones && opciones.movil) return estadoCambioMovil(c, poses, opciones);
-  const est = armarBase(poses, opciones, false);
+  const est = armarBase(poses, opciones, false, tituloDisponible(opciones));
   est.fase = 'cambio';
   const enContactoFoto = c >= CONTACTO_CAMBIO - 1e-6;
   est.fotoNueva = enContactoFoto;
@@ -1658,7 +1994,7 @@ function estadoCambio(c, poses, opciones) {
 
 // ---------- Mensaje móvil: misma cadencia, curvas más suaves ----------
 function estadoMensajeMovil(m, poses, opciones) {
-  const est = armarBase(poses, opciones, true);
+  const est = armarBase(poses, opciones, true, tituloDisponible(opciones));
   est.fase = 'mensaje';
   const press = suave(clamp01(m / MENSAJE_MOVIL.pulsoFin))
     * (1 - suave(clamp01((m - MENSAJE_MOVIL.sueltaIni) / (MENSAJE_MOVIL.sueltaFin - MENSAJE_MOVIL.sueltaIni))));
@@ -1706,7 +2042,7 @@ function estadoMensajeMovil(m, poses, opciones) {
 
 function estadoMensaje(m, poses, opciones) {
   if (opciones && opciones.movil) return estadoMensajeMovil(m, poses, opciones);
-  const est = armarBase(poses, opciones, true);
+  const est = armarBase(poses, opciones, true, tituloDisponible(opciones));
   est.fase = 'mensaje';
 
   // Pulsación del botón (misma pose M3 y mismos tiempos que antes).
@@ -1763,10 +2099,13 @@ function estadoMensaje(m, poses, opciones) {
 // ---------- Vuelta de foto original móvil ----------
 function estadoRetornoFotoMovil(r, poses, opciones) {
   const d = deltaTarjeta(opciones);
-  const est = armarBase(poses, opciones, true);
+  const est = armarBase(poses, opciones, true, tituloDisponible(opciones));
   est.fase = 'retorno-foto';
   est.mensaje = { o: 0, x: d.x * 0.25, y: d.y * 0.25, s: 0.96 };
   const m = r - RETORNO_FOTO_MOVIL.respiro;
+  const tRet = estadoTituloRetornoEn(m, opciones);
+  est.tituloNuevo = tRet.tituloNuevo;
+  est.titulo = tRet.titulo;
   if (m <= 0) return est;
   if (m >= RETORNO_FOTO_MOVIL.finMovimiento) {
     const fin = estadoFinal(poses, opciones);
@@ -1845,10 +2184,13 @@ function estadoRetornoFotoMovil(r, poses, opciones) {
 function estadoRetornoFoto(r, poses, opciones) {
   if (opciones && opciones.movil) return estadoRetornoFotoMovil(r, poses, opciones);
   const d = deltaTarjeta(opciones);
-  const est = armarBase(poses, opciones, true);
+  const est = armarBase(poses, opciones, true, tituloDisponible(opciones));
   est.fase = 'retorno-foto';
   est.mensaje = { o: 0, x: d.x * 0.25, y: d.y * 0.25, s: 0.96 };
   const m = r - TIEMPOS.respiroFoto;
+  const tRet = estadoTituloRetornoEn(m, opciones);
+  est.tituloNuevo = tRet.tituloNuevo;
+  est.titulo = tRet.titulo;
   if (m <= 0) return est;
   if (m >= VUELTA_DURACION) {
     const fin = estadoFinal(poses, opciones);
@@ -1938,7 +2280,8 @@ export function estadoEn(t, poses, opciones = {}) {
   if (!Number.isFinite(tiempo) || tiempo >= tp.finCiclo) return estadoFinal(poses, opciones);
   if (tiempo <= 0) return estadoEntrada(0, poses, opciones);
   if (tiempo < tp.armado) return estadoEntrada(tiempo, poses, opciones);
-  if (tiempo < tp.cambio) return estadoArmado(tiempo - tp.armado, poses, opciones);
+  if (tiempo < tp.titulo) return estadoArmado(tiempo - tp.armado, poses, opciones);
+  if (tiempo < tp.cambio) return estadoTituloEdicion(tiempo - tp.titulo, poses, opciones);
   if (tiempo < tp.mensaje) return estadoCambio(tiempo - tp.cambio, poses, opciones);
   if (tiempo < tp.retornoFoto) return estadoMensaje(tiempo - tp.mensaje, poses, opciones);
   return estadoRetornoFoto(tiempo - tp.retornoFoto, poses, opciones);
@@ -1961,7 +2304,8 @@ export function stackPose(original, from, to, progress, selected) {
 
 export function estadoObjetivoCapa(poses, destino, opciones = {}) {
   const fotoNueva = Boolean(opciones && opciones.fotoNueva);
-  const est = armarBase(poses, opciones, fotoNueva);
+  const tituloNuevoActual = Boolean(opciones && opciones.tituloNuevo);
+  const est = armarBase(poses, opciones, fotoNueva, tituloNuevoActual);
   const plano = CAPA_A_PLANO[destino] || 'placa';
   const orden = [plano, ...ORDEN_BASE.filter((p) => p !== plano)];
   est.fase = 'capa';
@@ -2028,7 +2372,11 @@ function igualEstadoNumerico(a, b) {
 }
 
 function opcionesFoto(inicio, opciones) {
-  return { ...opciones, fotoNueva: inicio && inicio.fotoNueva === true };
+  return {
+    ...opciones,
+    fotoNueva: inicio && inicio.fotoNueva === true,
+    tituloNuevo: Boolean(inicio && inicio.tituloNuevo === true),
+  };
 }
 
 function planosDesviados(inicio, objetivo) {
@@ -2307,7 +2655,8 @@ function curvaLevante(t, inicio, poses, p, fotoNueva, caidaInicio, movil = false
 export function estadoCapa(ms, inicio, poses, destino, opciones = {}) {
   const movil = Boolean(opciones.movil);
   const fotoNueva = inicio && inicio.fotoNueva === true;
-  const o = { ...opciones, fotoNueva };
+  const tituloNuevoActual = Boolean(inicio && inicio.tituloNuevo === true);
+  const o = { ...opciones, fotoNueva, tituloNuevo: tituloNuevoActual };
   const duracion = duracionCapa(inicio, poses, destino, o);
   const objetivo = estadoObjetivoCapa(poses, destino, o);
   const tiempo = Math.max(0, Number(ms) || 0);
@@ -2320,7 +2669,7 @@ export function estadoCapa(ms, inicio, poses, destino, opciones = {}) {
   const ordenActual = cambiaOrden ? (pPila >= 0.5 ? objetivo.orden : inicio.orden) : objetivo.orden;
   const planesMueven = planosDesviados(inicio, objetivo);
 
-  const est = armarBase(poses, o, fotoNueva);
+  const est = armarBase(poses, o, fotoNueva, tituloNuevoActual);
   est.fase = 'capa';
   est.reposo = false;
   est.pila = true;
@@ -2492,7 +2841,9 @@ export function estadoCapa(ms, inicio, poses, destino, opciones = {}) {
   const kSal = easeM(clamp01(tiempo / SALIDA_DURACION));
   const d = deltaTarjeta(o);
   est.quad = inicio.quad * (1 - kSal);
-  est.chip.o = inicio.chip.o * (1 - kSal);
+  const etiquetaEraTitulo = Boolean(inicio.chip && inicio.chip.modo === 'titulo');
+  est.chip.modo = etiquetaEraTitulo ? 'foto' : ((inicio.chip && inicio.chip.modo) || 'foto');
+  est.chip.o = etiquetaEraTitulo ? 0 : inicio.chip.o * (1 - kSal);
   est.chip.s = inicio.chip.s + (inicio.chip.s * 0.96 - inicio.chip.s) * kSal;
   est.mensaje.o = inicio.mensaje.o * (1 - kSal);
   est.mensaje.x = inicio.mensaje.x + d.x * 0.15 * kSal;
@@ -2522,7 +2873,8 @@ export function estadoCapa(ms, inicio, poses, destino, opciones = {}) {
 export function estadoRetorno(ms, inicio, poses, opciones = {}) {
   const tiempo = Math.max(0, Number(ms) || 0);
   const fotoNueva = inicio && inicio.fotoNueva === true;
-  const objetivo = armarBase(poses, opciones, fotoNueva);
+  const tituloNuevoActual = Boolean(inicio && inicio.tituloNuevo === true);
+  const objetivo = armarBase(poses, opciones, fotoNueva, tituloNuevoActual);
   objetivo.fase = 'retorno';
   objetivo.reposo = true;
   objetivo.pila = true;
@@ -2530,7 +2882,7 @@ export function estadoRetorno(ms, inicio, poses, opciones = {}) {
     objetivo.pila = false;
     return objetivo;
   }
-  const est = armarBase(poses, opciones, fotoNueva);
+  const est = armarBase(poses, opciones, fotoNueva, tituloNuevoActual);
   est.fase = 'retorno';
   est.reposo = false;
   est.pila = true;
@@ -2641,7 +2993,9 @@ export function estadoRetorno(ms, inicio, poses, opciones = {}) {
   const kSal = easeM(clamp01(tiempo / SALIDA_DURACION));
   const d = deltaTarjeta(opciones);
   est.quad = inicio.quad * (1 - kSal);
-  est.chip.o = inicio.chip.o * (1 - kSal);
+  const etiquetaEraTitulo = Boolean(inicio.chip && inicio.chip.modo === 'titulo');
+  est.chip.modo = etiquetaEraTitulo ? 'foto' : ((inicio.chip && inicio.chip.modo) || 'foto');
+  est.chip.o = etiquetaEraTitulo ? 0 : inicio.chip.o * (1 - kSal);
   est.chip.s = inicio.chip.s + (inicio.chip.s * 0.96 - inicio.chip.s) * kSal;
   est.mensaje.o = inicio.mensaje.o * (1 - kSal);
   est.mensaje.x = inicio.mensaje.x + d.x * 0.15 * kSal;
@@ -2664,7 +3018,17 @@ export function estadoRetorno(ms, inicio, poses, opciones = {}) {
 export function reanudarEn(fotoNueva, tiempoBase, opciones = {}) {
   const tp = tiemposDe(opciones);
   const tiempo = Number(tiempoBase) || 0;
+  const cfg = timingsTituloEdit(opciones);
+  const ret = timingsTituloRetorno(opciones);
+  const tituloEditado = tituloDisponible(opciones)
+    && tiempo >= tp.titulo + cfg.completo - 1e-6
+    && tiempo < tp.vueltaFoto + ret.total - 1e-6;
   if (!fotoNueva) {
+    if (tituloEditado) {
+      // Editado pero la foto todavía no cambió → directo al cambio de foto.
+      if (tiempo < tp.mensaje) return { beat: tp.cambio, fin: false };
+      return { beat: tp.finCiclo, fin: true };
+    }
     if (tiempo < tp.mensaje) return { beat: tp.armado, fin: false };
     return { beat: tp.finCiclo, fin: true };
   }
@@ -2685,6 +3049,9 @@ export function opacidadVisiblePlano(estado, plano) {
 // composición ya resuelto (0/1). Es cuando se permite el levante por hover.
 export function esEstadoQuieto(estado, poses, opciones = {}) {
   if (!estado) return false;
+  // Durante la edición del título no se habilita el levante por hover: el
+  // título puede estar a medio escribir/borrar.
+  if (estado.fase === 'titulo') return false;
   const enCruce = (cerca(estado.comp, 1) && cerca(estado.original, 0))
     || (cerca(estado.comp, 0) && cerca(estado.original, 1));
   if (!enCruce) return false;
@@ -2824,7 +3191,7 @@ export function crearFijador({ alEscribir } = {}) {
         alEscribir(el, prop);
       }
     } else if (prop === 'x1' || prop === 'y1' || prop === 'x2' || prop === 'y2'
-      || prop === 'd' || prop === 'viewBox') {
+      || prop === 'd' || prop === 'viewBox' || prop === 'points') {
       el.setAttribute(prop, valor);
     } else if (prop === 'dataSeleccionada') {
       el.setAttribute('data-seleccionada', valor);
@@ -2836,7 +3203,7 @@ export function crearFijador({ alEscribir } = {}) {
     if (!c || c[prop] === undefined) return false;
     delete c[prop];
     if (prop === 'x1' || prop === 'y1' || prop === 'x2' || prop === 'y2'
-      || prop === 'd' || prop === 'viewBox') {
+      || prop === 'd' || prop === 'viewBox' || prop === 'points') {
       el.removeAttribute(prop);
     } else if (prop === 'dataSeleccionada') {
       el.removeAttribute('data-seleccionada');
@@ -2970,6 +3337,18 @@ function iniciar() {
   const quadEl = escenario.querySelector('.hero-capas-quad');
   const quadGuiaLine = quadEl ? quadEl.querySelector('.hero-capas-quad__guia') : null;
   const chipFotoEl = escenario.querySelector('.hero-capas-chip--foto-nueva');
+  const tituloViejoEl = escenario.querySelector('.hero-capas-titulo-imagen--vieja');
+  const tituloNuevoEl = escenario.querySelector('.hero-capas-titulo-imagen--nueva');
+  const tituloClipPolys = { viejo: [], nuevo: [] };
+  for (const grupo of ['viejo', 'nuevo']) {
+    for (let li = 0; li < 2; li += 1) {
+      tituloClipPolys[grupo][li] = escenario.querySelector(`.hero-capas-titulo-clip[data-grupo="${grupo}"][data-linea="${li}"]`);
+    }
+  }
+  const caretaEl = escenario.querySelector('.hero-capas-careta');
+  const caretaLinea = caretaEl ? caretaEl.querySelector('.hero-capas-careta__linea') : null;
+  const etiquetaGuiaEl = escenario.querySelector('.hero-capas-etiqueta-linea');
+  const etiquetaGuiaLinea = etiquetaGuiaEl ? etiquetaGuiaEl.querySelector('.hero-capas-etiqueta-linea__trazo') : null;
   const msgEl = escenario.querySelector('.hero-capas-mensaje');
   const piezasWrap = escenario.querySelector('.hero-capas-piezas');
   const planosEl = {};
@@ -3068,7 +3447,20 @@ function iniciar() {
 
   let esMovil = false;
   let tarjetaDelta = { x: 0, y: 0 };
-  const opciones = () => ({ movil: esMovil, tarjeta: tarjetaDelta });
+  let layoutEscritorio = { W: 540, left: -29, top: 0, marco: 600 };
+  let tituloNuevoListo = false;
+  let tituloNuevoFallido = false;
+  let tituloSaltado = false;
+  let tituloNuevoCargando = false;
+  let modoTiempoUrl = false;
+  let retencionUrlTitulo = false;
+  let esperaTituloMs = 0;
+  let timerCargaTitulo = 0;
+  const opciones = () => ({
+    movil: esMovil,
+    tarjeta: tarjetaDelta,
+    tituloNuevoDisponible: tituloNuevoListo && !tituloSaltado,
+  });
 
   // ---------- Lectura de poses desde la CSS ----------
   function leerPoses() {
@@ -3143,6 +3535,19 @@ function iniciar() {
     return true;
   }
 
+  function medirLayoutEscritorio() {
+    if (esMovil || !escenario) return false;
+    const W = escenario.clientWidth || 540;
+    if (layoutEscritorio && Math.abs(layoutEscritorio.W - W) < 0.02) return false;
+    layoutEscritorio = {
+      W,
+      left: -W * (4.8333 / 90),
+      top: 0,
+      marco: W / 0.9,
+    };
+    return true;
+  }
+
   let chipMedidasMovil = { w: 96.8, h: 18.4 };
   function medirChipMovil() {
     if (!chipFotoEl) return false;
@@ -3163,6 +3568,7 @@ function iniciar() {
   if (controles) controles.hidden = false;
   esMovil = esCelular(marco ? marco.getBoundingClientRect().width : Infinity);
   medirLayoutMovil();
+  medirLayoutEscritorio();
   medirChipMovil();
   let poses = leerPoses();
   medirTarjeta();
@@ -3408,11 +3814,76 @@ function iniciar() {
       }
       if (e.tenue) fijar(e.tenue, 'opacity', opacidadCss(v.tenue));
     }
+    // Título editable: un arte viejo y uno nuevo, nunca visibles a la vez.
+    // Se recortan por letras (polígonos de prefijo por línea) sólo mientras se
+    // editan; completos vuelven a clip-path:none. El caret vive en la pieza.
+    const tituloVisual = estado.titulo || tituloCompletoVisual(estado.tituloNuevo === true);
+    const gruposTitulo = [['viejo', tituloViejoEl], ['nuevo', tituloNuevoEl]];
+    for (const [grupo, img] of gruposTitulo) {
+      if (!img) continue;
+      const g = tituloVisual[grupo] || { o: 0, letras: [0, 0] };
+      const letras = g.letras || [0, 0];
+      const total = letras[0] + letras[1];
+      const visible = g.o > 0.0005 && total > 0;
+      fijar(img, 'opacity', opacidadCss(visible ? g.o : 0));
+      if (!visible) {
+        fijar(img, 'clipPath', 'none');
+        continue;
+      }
+      const n = letrasTitulo(grupo);
+      const completo = letras[0] >= n[0] && letras[1] >= n[1];
+      if (completo) {
+        fijar(img, 'clipPath', 'none');
+        continue;
+      }
+      fijar(img, 'clipPath', `url(#hero-capas-clip-titulo-${grupo})`);
+      for (let li = 0; li < 2; li += 1) {
+        const poly = clipTituloLinea(grupo, li, letras[li]);
+        const target = tituloClipPolys[grupo][li];
+        if (!target) continue;
+        if (!poly.length) {
+          fijar(target, 'points', '');
+        } else {
+          fijar(target, 'points', poly.map(([x, y]) => `${redondear(x / 100, 5)},${redondear(y / 100, 5)}`).join(' '));
+        }
+      }
+    }
+    const caret = tituloVisual.caret || { o: 0 };
+    if (caretaEl) fijar(caretaEl, 'opacity', opacidadCss(caret.o || 0));
+    if (caretaLinea && caret.o > 0.0005) {
+      const c = caretaTitulo(caret.fuente || 'viejo', caret.linea || 0, caret.indice || 0);
+      fijar(caretaLinea, 'x1', String(c.x1));
+      fijar(caretaLinea, 'y1', String(c.y1));
+      fijar(caretaLinea, 'x2', String(c.x2));
+      fijar(caretaLinea, 'y2', String(c.y2));
+    }
+
     fijar(quadEl, 'opacity', opacidadCss(estado.quad * estado.comp));
+    const modoEtiqueta = estado.chip && estado.chip.modo === 'titulo' ? 'titulo' : 'foto';
+    if (escenario.dataset.etiqueta !== modoEtiqueta) escenario.dataset.etiqueta = modoEtiqueta;
     fijar(chipFotoEl, 'opacity', opacidadCss(estado.chip.o * estado.comp));
     fijar(chipFotoEl, 'transform', esMovil
       ? `scale(${redondear(estado.chip.s, 4)})`
-      : `translateY(-50%) scale(${redondear(estado.chip.s, 4)})`);
+      : (modoEtiqueta === 'titulo'
+        ? `scale(${redondear(estado.chip.s, 4)})`
+        : `translateY(-50%) scale(${redondear(estado.chip.s, 4)})`));
+    if (etiquetaGuiaEl) {
+      if (modoEtiqueta === 'titulo' && estado.chip.o > 0.0005) {
+        const datos = esMovil
+          ? { geo: layoutMovil || geometriaMovil(390), ancho: chipMedidasMovil.w, alto: chipMedidasMovil.h }
+          : { marco: layoutEscritorio.marco, ancho: chipMedidasMovil.w, alto: chipMedidasMovil.h };
+        const ge = geometriaEtiquetaTitulo(esMovil ? 'movil' : 'escritorio', datos);
+        if (etiquetaGuiaLinea) {
+          fijar(etiquetaGuiaLinea, 'x1', String(ge.guia.x1));
+          fijar(etiquetaGuiaLinea, 'y1', String(ge.guia.y1));
+          fijar(etiquetaGuiaLinea, 'x2', String(ge.guia.x2));
+          fijar(etiquetaGuiaLinea, 'y2', String(ge.guia.y2));
+        }
+        fijar(etiquetaGuiaEl, 'opacity', opacidadCss(estado.chip.o * estado.comp));
+      } else {
+        fijar(etiquetaGuiaEl, 'opacity', '0');
+      }
+    }
     fijar(msgEl, 'opacity', opacidadCss(estado.mensaje.o * estado.comp));
     fijar(msgEl, 'transform', `translate(${cqwCss(estado.mensaje.x)}, ${cqwCss(estado.mensaje.y)}) scale(${redondear(estado.mensaje.s, 4)})`);
 
@@ -3623,6 +4094,7 @@ function iniciar() {
     if (app.modo === 'reducido' || app.modo === 'fin' || app.modo === 'cargando') return false;
     if (app.modo === 'auto' && app.pausado) return false;
     if (app.modo === 'capas' && app.seleccion && app.seleccion.reposo) return false;
+    if (modoTiempoUrl && retencionUrlTitulo && !tituloNuevoListo && !tituloNuevoFallido) return false;
     if (app.oculto || document.hidden) return false;
     return true;
   }
@@ -3668,8 +4140,40 @@ function iniciar() {
     app.atrasoReloj = avanceReloj.atraso;
     const dt = avanceReloj.paso;
     if (app.modo === 'auto') {
-      const finCiclo = tiemposDe(opciones()).finCiclo;
-      app.tiempo = Math.min(finCiclo, app.tiempo + dt);
+      const tp = tiemposDe(opciones());
+      const finCiclo = tp.finCiclo;
+      let paso = dt;
+      if (!tituloNuevoListo && !tituloSaltado) {
+        if (app.tiempo < tp.titulo) {
+          const falta = tp.titulo - app.tiempo;
+          if (paso >= falta) {
+            app.tiempo = tp.titulo;
+            paso -= falta;
+            const r = resolverEsperaTitulo(false, esperaTituloMs, paso);
+            esperaTituloMs = r.espera;
+            if (r.fase === 'saltar') {
+              tituloSaltado = true;
+              esperaTituloMs = 0;
+              paso = r.avance;
+            } else {
+              paso = 0;
+            }
+          }
+        } else if (Math.abs(app.tiempo - tp.titulo) < 1e-6) {
+          const r = resolverEsperaTitulo(false, esperaTituloMs, paso);
+          esperaTituloMs = r.espera;
+          if (r.fase === 'saltar') {
+            tituloSaltado = true;
+            esperaTituloMs = 0;
+            paso = r.avance;
+          } else {
+            paso = 0;
+          }
+        }
+      } else if (tituloNuevoListo) {
+        esperaTituloMs = 0;
+      }
+      app.tiempo = Math.min(finCiclo, app.tiempo + paso);
       if (app.tiempo >= finCiclo) {
         app.modo = 'fin';
         app.terminado = true;
@@ -3798,6 +4302,51 @@ function iniciar() {
       timerCargaGestos = 0;
       cargarImagenesGesto();
     }, 600);
+  }
+
+  // Carga perezosa y priorizada del título nuevo: debe estar decodificado antes
+  // de su beat; si no lo está al llegar, se espera hasta 600 ms en el descanso
+  // y recién entonces se saltea limpio. En ?t se carga al instante y, al estar
+  // listo, se vuelve a pintar el mismo t congelado antes de reanudar el reloj.
+  function cargarTituloNuevoAhora() {
+    if (tituloNuevoListo || tituloNuevoCargando) return;
+    const img = tituloNuevoEl;
+    if (!img || !img.dataset.src) {
+      tituloNuevoFallido = true;
+      retencionUrlTitulo = false;
+      render();
+      sincronizarReloj();
+      return;
+    }
+    tituloNuevoCargando = true;
+    const fuente = img.dataset.src;
+    if (fuente && !img.getAttribute('src')) img.src = fuente;
+    marcarCuandoLista(img);
+    decodificarLista([img]).then((ok) => {
+      tituloNuevoListo = Boolean(ok && img.naturalWidth > 0);
+      tituloNuevoFallido = !tituloNuevoListo;
+      retencionUrlTitulo = false;
+      if (tituloNuevoListo) {
+        img.dataset.lista = '';
+        delete img.dataset.error;
+      } else {
+        delete img.dataset.lista;
+        img.dataset.error = '';
+      }
+      render();
+      sincronizarReloj();
+    });
+  }
+  function programarCargaTitulo(retraso = 180) {
+    if (tituloNuevoListo || tituloNuevoCargando || timerCargaTitulo || !tituloNuevoEl) return;
+    if (!(retraso > 0)) {
+      cargarTituloNuevoAhora();
+      return;
+    }
+    timerCargaTitulo = window.setTimeout(() => {
+      timerCargaTitulo = 0;
+      cargarTituloNuevoAhora();
+    }, retraso);
   }
 
   // ---------- Selección de capa (botón o plano) ----------
@@ -3941,6 +4490,7 @@ function iniciar() {
       const capturado = ultimoEstado;
       esMovil = ahoraCelular;
       medirLayoutMovil();
+      medirLayoutEscritorio();
       medirChipMovil();
       poses = leerPoses();
       medirTarjeta();
@@ -3969,7 +4519,7 @@ function iniciar() {
     observadorTamano.observe(marco);
     // Cualquier cambio de ancho del marco mueve el centro de la tarjeta en cqw.
     const observadorAncho = new ResizeObserver(() => {
-      const cambioLayout = medirLayoutMovil();
+      const cambioLayout = medirLayoutMovil() || medirLayoutEscritorio();
       const cambioChip = medirChipMovil();
       const cambio = medirTarjeta();
       if ((cambio || cambioLayout || cambioChip) && !corriendo) render();
@@ -4014,6 +4564,7 @@ function iniciar() {
       render();
       sincronizarReloj();
       programarCargaGestos();
+      programarCargaTitulo();
     }
   }
 
@@ -4063,9 +4614,12 @@ function iniciar() {
     render();
     tomarControlInicial();
     if (!congelarGesto) programarCargaGestos();
+    programarCargaTitulo();
   } else if (Number.isFinite(tiempoPedido)) {
+    modoTiempoUrl = true;
     const finUrl = tiemposDe(opciones()).finCiclo;
     app.tiempo = Math.min(Math.max(tiempoPedido, 0), finUrl);
+    retencionUrlTitulo = !tituloNuevoListo && tituloNuevoEnCurso(app.tiempo, opciones());
     if (app.tiempo >= finUrl) {
       app.modo = 'fin';
       app.tiempo = finUrl;
@@ -4078,6 +4632,7 @@ function iniciar() {
     render();
     tomarControlInicial();
     programarCargaGestos();
+    programarCargaTitulo(0);
   } else {
     app.modo = 'cargando';
     // La marca de <head> sigue ocultando el arte mientras se decodifican las
@@ -4098,6 +4653,7 @@ function iniciar() {
         tomarControlInicial();
         sincronizarReloj();
         programarCargaGestos();
+        programarCargaTitulo();
       } catch {
         restaurarArteCompleto();
       }

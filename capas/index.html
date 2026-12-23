@@ -51,8 +51,8 @@
   <link rel="stylesheet" href="assets/css/sections.css">
   <link rel="stylesheet" href="assets/css/utilities.css">
   <link rel="stylesheet" href="assets/css/motion.css">
-  <link rel="stylesheet" href="design/hero-capas/hero-capas.css?v=1798056931">
-  <script type="module" src="design/hero-capas/hero-capas.js?v=1798056931"
+  <link rel="stylesheet" href="design/hero-capas/hero-capas.css?v=1798059336">
+  <script type="module" src="design/hero-capas/hero-capas.js?v=1798059336"
     onerror="(() => { const raiz = document.documentElement; if (window.__heroCapasCancelarInicial) window.__heroCapasCancelarInicial(); else raiz.removeAttribute('data-hero-capas'); const restaurar = () => { const escenario = document.querySelector('.hero-capas'); if (escenario) { escenario.removeAttribute('data-prototipo'); escenario.removeAttribute('data-pose'); escenario.setAttribute('data-moment', 'rest'); } document.querySelectorAll('.hero-capas-capas, .hero-capas-controles, .hero-capas-guias-escritorio').forEach((nodo) => { nodo.hidden = true; }); }; if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', restaurar, { once: true }); else restaurar(); })()"></script>
 </head>
 
@@ -176,7 +176,21 @@
                   </div>
                   <div class="hero-capas-pieza hero-capas-pieza--titulo">
                     <picture><source media="(max-width: 607.98px)" srcset="design/hero-capas/img/m/titulo-sombra.webp"><img class="hero-capas-pieza__sombra" src="design/hero-capas/img/titulo.webp" width="434" height="241" alt="" loading="eager" decoding="async"></picture>
-                    <picture><source media="(max-width: 607.98px)" srcset="design/hero-capas/img/m/titulo.webp"><img class="hero-capas-pieza__casa" src="design/hero-capas/img/titulo.webp" width="434" height="241" alt="" loading="eager" decoding="async"></picture>
+                    <picture><source media="(max-width: 607.98px)" srcset="design/hero-capas/img/m/titulo.webp"><img class="hero-capas-titulo-imagen hero-capas-titulo-imagen--vieja" src="design/hero-capas/img/titulo.webp" width="434" height="241" alt="" loading="eager" decoding="async"></picture>
+                    <picture><source media="(max-width: 607.98px)" srcset="design/hero-capas/img/m/titulo-nuevo.webp"><img class="hero-capas-titulo-imagen hero-capas-titulo-imagen--nueva" data-src="design/hero-capas/img/titulo-nuevo.webp" width="350" height="193" alt="" decoding="async"></picture>
+                    <svg class="hero-capas-titulo-clips" width="0" height="0" aria-hidden="true" focusable="false">
+                      <defs>
+                        <clipPath id="hero-capas-clip-titulo-viejo" clipPathUnits="objectBoundingBox">
+                          <polygon class="hero-capas-titulo-clip" data-grupo="viejo" data-linea="0"></polygon>
+                          <polygon class="hero-capas-titulo-clip" data-grupo="viejo" data-linea="1"></polygon>
+                        </clipPath>
+                        <clipPath id="hero-capas-clip-titulo-nuevo" clipPathUnits="objectBoundingBox">
+                          <polygon class="hero-capas-titulo-clip" data-grupo="nuevo" data-linea="0"></polygon>
+                          <polygon class="hero-capas-titulo-clip" data-grupo="nuevo" data-linea="1"></polygon>
+                        </clipPath>
+                      </defs>
+                    </svg>
+                    <svg class="hero-capas-careta" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false"><line class="hero-capas-careta__linea" x1="0" y1="0" x2="0" y2="0"></line></svg>
                   </div>
                   <div class="hero-capas-pieza hero-capas-pieza--texto">
                     <picture><source media="(max-width: 607.98px)" srcset="design/hero-capas/img/m/texto-sombra.webp"><img class="hero-capas-pieza__sombra" src="design/hero-capas/img/texto.webp" width="379" height="184" alt="" loading="eager" decoding="async"></picture>
@@ -188,7 +202,8 @@
                   <polygon class="hero-capas-quad__area" points="59.949,15.407 69.307,23.319 49.894,31.798 40.672,23.907" vector-effect="non-scaling-stroke"></polygon>
                   <line class="hero-capas-quad__guia" x1="69.307" y1="23.319" x2="79.2" y2="24" vector-effect="non-scaling-stroke"></line>
                 </svg>
-                <span class="hero-capas-chip hero-capas-chip--foto-nueva" aria-hidden="true">La cambiás vos</span>
+                <svg class="hero-capas-etiqueta-linea" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false"><line class="hero-capas-etiqueta-linea__trazo" x1="0" y1="0" x2="0" y2="0"></line></svg>
+                <span class="hero-capas-chip hero-capas-chip--foto-nueva" aria-hidden="true">Lo cambiás vos</span>
                 <div class="hero-capas-mensaje" aria-hidden="true">
                   <div class="hero-capas-mensaje__cabecera"><span class="hero-capas-mensaje__chip">Ejemplo</span><span class="hero-capas-mensaje__titulo">Consulta por un destino</span></div>
                   <p class="hero-capas-mensaje__texto">«Hola, vi los destinos y me gustó el Lago. ¿Tienen lugar para dos?»</p>
@@ -216,7 +231,7 @@
             </div>
           </div>
 
-          <p class="rw-visually-hidden" data-descripcion>Ilustración en capas de una página de ejemplo: primero aparece la estructura con su nombre, después el contenido y al final el diseño visual, que se arma con sus piezas, cambia la foto —que el dueño del sitio puede cambiar por su cuenta— y, al final, la foto original vuelve a su lugar. Al pulsar el botón «Ver destinos», las tarjetas Montaña y Lago se levantan una por una: Montaña vuelve a su lugar y Lago queda levantada mientras sale una consulta por un destino: «Hola, vi los destinos y me gustó el Lago. ¿Tienen lugar para dos?». Cada capa se puede elegir por su nombre o tocando la ilustración y hace su propio gesto: Estructura dibuja sus líneas; Contenido escribe primero sus textos y después baja sus fotos y tarjetas; Diseño visual levanta sus piezas. La animación se puede pausar mientras dura y está oculta para tecnologías de asistencia; los botones de capa y de pausa sí son accesibles.</p>
+          <p class="rw-visually-hidden" data-descripcion>Ilustración en capas de una página de ejemplo: primero aparece la estructura con su nombre, después el contenido y al final el diseño visual, que se arma con sus piezas, primero edita el título y después cambia la foto —el título y la foto los puede cambiar el dueño del sitio— y, al final, el título original y la foto original vuelven a su lugar. Al pulsar el botón «Ver destinos», las tarjetas Montaña y Lago se levantan una por una: Montaña vuelve a su lugar y Lago queda levantada mientras sale una consulta por un destino: «Hola, vi los destinos y me gustó el Lago. ¿Tienen lugar para dos?». Cada capa se puede elegir por su nombre o tocando la ilustración y hace su propio gesto: Estructura dibuja sus líneas; Contenido escribe primero sus textos y después baja sus fotos y tarjetas; Diseño visual levanta sus piezas. La animación se puede pausar mientras dura y está oculta para tecnologías de asistencia; los botones de capa y de pausa sí son accesibles.</p>
           <p class="rw-visually-hidden" role="status" aria-live="polite" data-anuncio></p>
         </div>
       </div>
