@@ -18,10 +18,10 @@
   interior). Se proyecta con homografía al cuadrilátero interior del marco
   original de `foto.webp`, con máscara de esquinas redondeadas y remuestreo
   supermuestreado. El marco, su grosor, sus esquinas, su sombra y el canal alfa
-  son los píxeles originales de `foto.webp`; se guarda sin pérdida para que
-  decodifiquen idénticos fuera del área de la imagen. Script: `recorte/foto_nueva.py`.
-  Los cortes sueltos y derivados móviles se generan con `recorte/piezas_sueltas.py`
-  y `recorte/foto_nueva_movil.py`.
+  son los píxeles originales de `foto.webp`; el máster de `recorte/foto_nueva.py`
+  se guarda sin pérdida y luego `recorte/aligerar_hero.py` genera el WebP/AVIF
+  liviano final (con borde limpio). Los cortes sueltos y derivados móviles se
+  generan con `recorte/piezas_sueltas.py` y `recorte/foto_nueva_movil.py`.
 
 ## `diseno-visual.webp`
 
@@ -29,3 +29,7 @@
   original `RW_Diseño_Visual.png` a través de la versión 3200 px q80
   (`Ilustraciones RW/Optimizadas/Rodriguez-Web-Diseno-Visual-3200-q80.webp`).
   Es el mismo arte que `assets/images/hero/design-HD.webp`, sin retoques.
+- **Uso actual:** sólo lo referencia `momentos.html`. El prototipo del hero ya
+  no lo usa (su reposo es la composición de planos y piezas); sus derivados
+  móviles (`img/m/diseno-visual*.webp`) se retiraron. **No debe copiarse al
+  sitio** al integrar el hero.
